@@ -81,15 +81,15 @@ A steady FPS counter can hide an interpolation error. If a character’s hand mo
 - **Characters and equipment.** Related joints share a consistent pose across material passes. The renderer checks that the sword, grip and other moving attachments follow a consistent pivot.
 - **Scenery and lights.** Extra checks keep stationary geometry separate from moving parts and reject unreliable matches when the camera cuts.
 
-Each slow-motion loop compares two Android recordings of the vault animation. The clips use consecutive frames aligned by pose.
+Android 0.43 includes all three changes. Each slow-motion loop pairs two development recordings of the vault animation, using consecutive frames aligned by pose.
 
 **Sword.** Watch the bright edge of the blade. On the left, it jumps up and then barely moves for a frame. On the right, it rises more evenly.
 
-![The sword rises in abrupt steps in the earlier capture and more evenly in the later one.](docs/smooth-60/sword.webp)
+![The blade rises in abrupt steps with baseline interpolation and more evenly with the fixes included in 0.43.](docs/smooth-60/sword.webp)
 
 **Hilt.** On the left, the fingers lift clear of the hilt on alternate frames. On the right, the hand stays on the grip.
 
-![Close-up of the hand lifting away from the hilt on the left and holding it on the right.](docs/smooth-60/hilt.webp)
+![The hand lifts off the hilt with baseline interpolation and stays on it with the fixes included in 0.43.](docs/smooth-60/hilt.webp)
 
 Some errors also appeared in the [PC revision used for this port](https://github.com/thebradshaw/laststory-native/tree/6d0d6e52b1106e3023b72117ee125711361c5a50). In one [synthetic fast-motion test](android/device/MOTION-032.md), all 48 midpoint positions in that revision missed their targets by more than 0.6 internal pixels. Android 0.32 brought all 48 within tolerance. Other fixes addressed regressions introduced during Android development.
 
