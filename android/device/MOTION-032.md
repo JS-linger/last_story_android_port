@@ -1,4 +1,6 @@
-# Smooth 60 interpolation audit · Android 0.32
+# Smooth 60 interpolation audit
+
+This audit compares internal renderer builds. For installation and updates, see the [Android guide](README.md#installation).
 
 The desktop renderer and Android 0.31 can both mistake sustained motion for a series of teleports. Android 0.31 also added a separate source of sideways movement when the body travels across a rotating joint’s axis. The two faults can make a weapon appear to vibrate even when the display meets every deadline.
 
@@ -37,7 +39,7 @@ The model identity must agree across the paired loads. The game-side lookup chec
 
 The host tests measure positions, shape, colour and continuity on controlled scenes. They cannot establish how often the phone supplies valid model positions, or prove that these faults explain every frame in a gameplay recording. Newly visible geometry, an ambiguous owner, abrupt animation changes and genuinely missing display frames can still give uneven motion.
 
-Install the signed update over 0.31 and leave the launcher open for one local rebuild. Use **Play** at **3× Smooth 60**, with **Performance → Improved motion interpolation** enabled. Turning it off for a new Play session selects the 0.30 rules. The regular performance report includes cumulative matrix-pair counts. Anchored pairs had a matched model. Recovered pairs passed the new jump check after failing the old test. Snapped pairs still failed the jump check. Later checks can still refuse a blend. These counts measure transforms and cannot be read as frame counts.
+The device test for this audit calls for **Play** at **3× Smooth 60**, with **Performance → Improved motion interpolation** enabled. The regular performance report includes cumulative matrix-pair counts. Anchored pairs had a matched model. Recovered pairs passed the new jump check after failing the old test. Snapped pairs still failed the jump check. Later checks can still refuse a blend. These counts measure transforms and cannot be read as frame counts.
 
 To run the Android-side regression tests with the host dependencies installed, use
 

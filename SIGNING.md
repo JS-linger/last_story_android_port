@@ -1,6 +1,6 @@
 # Sign and publish The Last Story Native 0.45
 
-The regular Android app uses `org.laststory.nativeport.wiikit.portable` and version code **47**. To update the public 0.44 app in place, use the same signing key. The separate Undub Preview has a different app ID and certificate.
+The Android app uses `org.laststory.nativeport.wiikit.portable` and version code **47**. To update the public 0.44 app in place, use the same signing key.
 
 ## Portable signing on Windows
 

@@ -32,11 +32,11 @@ The Android port adds adaptive frame pacing and improves GPU scheduling to deliv
 
 **Sword** — Follow the bright edge of the blade. It jumps and pauses on the left. On the right, it rises more evenly.
 
-![The blade rises in abrupt steps with baseline interpolation and more evenly with the fixes included in 0.43.](docs/smooth-60/sword-interpolation-0.43.webp)
+![The blade rises in abrupt steps with baseline interpolation on the left and more evenly with the Android fixes on the right.](docs/smooth-60/sword-interpolation.webp)
 
 **Hilt** — On the left, the fingers lift off the grip every other frame. On the right, they stay wrapped around it.
 
-![The hand lifts off the hilt with baseline interpolation and stays on it with the fixes included in 0.43.](docs/smooth-60/hilt-interpolation-0.43.webp)
+![The hand lifts off the hilt with baseline interpolation on the left and stays on it with the Android fixes on the right.](docs/smooth-60/hilt-interpolation.webp)
 
 *Each loop shows consecutive frames from two development recordings of the vault, aligned by pose and played in slow motion.*
 
@@ -67,8 +67,6 @@ WiiKit translates the game’s PowerPC code to C++. The bundled Clang 21 compile
 
 The app reuses the compiled library on later launches. Compatible updates can relink cached objects. A change to the compiler or game inputs can require a full rebuild.
 
-**Coming from the separate Undub Preview or 0.43 and earlier?** These are separate apps. If you only have one of them, import and compile the game once in 0.45, then [transfer your saves](android/SAVES.md). Keep the old app until you’ve checked your progress.
-
 ## Japanese voices (UNDUB)
 
 Play with Japanese voices and English subtitles. The patch also changes some character names. Both languages use the same regular saves.
@@ -83,16 +81,16 @@ Thanks to the creators of *The Last Story UNDUB v1.2* for the original Wii patch
 
 ## Device testing
 
-Testing on earlier Android previews targeted **1080p at 60 FPS**.
+Device testing targeted **1080p at 60 FPS**.
 
 | Device | Tested preset | Result |
 | --- | --- | --- |
 | Samsung Galaxy S25 Ultra | 1080p+ / 60 · 3× · Smooth 60 | First hour played |
-| AYN Odin 3 | 1080p+ / 60 · 3× · Smooth 60 | First hour played. Version 0.43 resolved distortion on the built-in speakers. |
+| AYN Odin 3 | 1080p+ / 60 · 3× · Smooth 60 | First hour played. Distortion on the built-in speakers was resolved. |
 
 At 3× the renderer draws a 1920 × 1344 image, then fits it to a 16:9 viewport. That gives 1920 × 1080 on a 1080p display. Output size follows Android’s display settings.
 
-The 0.44 installer has been tested on a physical Android device. The separate Undub Preview has had about five minutes of playtesting. The 0.45 upgrade still needs a device test. Full-game completion and a sustained 60 FPS lock remain unverified. Fast-forwarding cutscenes, returning to gameplay and encountering new shaders can still cause brief dips. The app caches shaders and prepares known ones before play.
+The 0.44 installer has been tested on a physical Android device. Japanese voices had about five minutes of playtesting during development. The update from 0.44 to 0.45 still needs a device test. Full-game completion and a sustained 60 FPS lock remain unverified. Fast-forwarding cutscenes, returning to gameplay and encountering new shaders can still cause brief dips. The app caches shaders and prepares known ones before play.
 
 ## Controls and saves
 
@@ -109,7 +107,7 @@ The 0.44 installer has been tested on a physical Android device. The separate Un
 
 ### Audio
 
-Start with **Balanced**, the 48 kHz default introduced in 0.43. If the speakers crackle or screen recording distorts the sound, try **Settings → Audio → Compatibility**, save and relaunch the game. This switches to OpenSL ES with a larger buffer. **Original** restores the earlier low-latency settings. Changing audio modes requires no recompilation.
+Start with **Balanced**, the 48 kHz default. If the speakers crackle or screen recording distorts the sound, try **Settings → Audio → Compatibility**, save and relaunch the game. This switches to OpenSL ES with a larger buffer. **Original** restores the earlier low-latency settings. Changing audio modes requires no recompilation.
 
 ## Reporting a problem
 
@@ -127,13 +125,13 @@ The 0.45 installer builds directly from this repository with standard Android de
 - [Build and sign the ARM64 installer](SIGNING.md). On Linux x86-64 or Ubuntu under WSL2, prepare the SDK and run `python3 android/device/build_device.py`. Sign the resulting aligned APK with your own key. Release signing is separate from compilation.
 - [On-device compiler](android/device/README.md#rebuilding-the-preview). All project-specific code, including the Java compiler driver, native launcher and 32 link objects, builds from source. The installer bundles [pinned LLVM and Python tools](android/device/toolchain/README.md) so the phone can compile offline.
 - [Run the host and renderer tests](android/device/README.md#verification). Start with `bash android/tests/source.sh`. The optional ARM64 test runs the packaged translator, compiler and linker on a synthetic example.
-- [Other developer variants](android/README.md#optional-developer-builds-on-a-pc). The older desktop-compiled and [hybrid preview](android/PUBLIC.md) workflows produce different packages. Keep personal static builds private.
+- [Other developer variants](android/README.md#optional-developer-builds-on-a-pc). The desktop-compiled and [hybrid](android/PUBLIC.md) workflows produce different packages. Keep personal static builds private.
 
 The Android file picker, diagnostics and private storage design drew inspiration from [freefrank/LostOdysseyRecomp](https://github.com/freefrank/LostOdysseyRecomp).
 
 ### Interpolation fixes and tests
 
-The Android port adapts the PC renderer to OpenGL ES. A dedicated thread uses timing feedback from the display to space frames evenly. Android 0.43 includes three fixes for the motion you see between game updates.
+The Android port adapts the PC renderer to OpenGL ES. A dedicated thread uses timing feedback from the display to space frames evenly. Three changes improve motion between game updates.
 
 - **Fast movement.** The renderer checks for steady travel so it can distinguish a long stride from a teleport.
 - **Characters and equipment.** Related joints use the same pose across material passes. The renderer checks that the sword, grip and other attachments rotate around a consistent pivot.
@@ -146,8 +144,8 @@ The [fast vertical motion test](android/device/MOTION-032.md) uses synthetic geo
 | Renderer | Positions within tolerance |
 | --- | ---: |
 | [PC revision `6d0d6e5`](https://github.com/thebradshaw/laststory-native/tree/6d0d6e52b1106e3023b72117ee125711361c5a50) | 0 of 48 |
-| Android 0.31 | 0 of 48 |
-| Android 0.32 | 48 of 48 |
+| Android before the fast-motion fix | 0 of 48 |
+| Android with the fast-motion fix | 48 of 48 |
 
 See [joint matching](android/device/SHARED.md), [weapon motion replay](android/device/WEAPON.md) and [scenery tests](android/device/SCENERY.md) for details.
 
@@ -157,7 +155,7 @@ See [joint matching](android/device/SHARED.md), [weapon motion replay](android/d
 - **Original 30** disables intermediate frames.
 - **[Test Native 60](android/README.md#test-native-60)** targets 60 game updates per second without interpolation. This experiment uses a temporary copy of your saves. **Use regular Play to keep progress.**
 
-**Improved motion interpolation** is on by default. To compare with the older Android 0.23 matching, keep **Smooth 60** selected. Turn off **Settings → Advanced → Performance → Improved motion interpolation**, save and start **Play** again. This disables the newer weapon and joint corrections while keeping intermediate frames.
+**Improved motion interpolation** is on by default. To compare with baseline position matching, keep **Smooth 60** selected. Turn off **Settings → Advanced → Performance → Improved motion interpolation**, save and start **Play** again. This disables the newer weapon and joint corrections while keeping intermediate frames.
 
 ## Licence and acknowledgements
 

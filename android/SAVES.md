@@ -1,14 +1,12 @@
 # Moving regular saves between Android installations
 
-The Android launcher includes save transfers from 0.27 onwards. Each installed app ID has separate storage. An older installation such as 0.23 has no export command. Leave it installed if it holds progress you want to keep. A new app alongside it cannot read its private saves.
+Use **Manage saves** on the launcher home screen to back up your progress or move it to another device. This option appears once the game is installed.
 
-**Updating from regular 0.44 to 0.45?** [Install the update in place](device/README.md#installation). The app reads the same saves automatically. No export, restore or conversion is required. Switching between English and Japanese voices also keeps your regular saves.
+**Updating from 0.44 to 0.45?** [Install the update in place](device/README.md#installation). The app reads the same saves automatically. No export, restore or conversion is required. Switching between English and Japanese voices also keeps your regular saves.
 
 **Before uninstalling or clearing app data**, export any saves you want to keep. Both actions delete the app’s local saves.
 
-**Moving from the separate 0.44 Undub Preview, 0.43 or an earlier app?** Keep the old app until you have checked your transferred save. A backup moves saves only. A new installation needs its own game import and compilation. Import any Japanese voice patch separately.
-
-From 0.42 onward, **Manage saves** appears on the home screen once the game is installed. On older previews, first open **More options**.
+**Moving to another device?** Import and compile the game on the new device, then restore your saves. Import the Japanese voice patch separately if you use it. Keep the game on your original device until you’ve checked your progress.
 
 ## Back up
 

@@ -4,7 +4,7 @@ Version 0.45 adds optional Japanese voices with English subtitles. You supply th
 
 Thanks to the creators of *The Last Story UNDUB v1.2* for the original Wii patch. **Vibe Slop Studios** and contributors added the [SETUP installer](https://github.com/thebradshaw/laststory-native/blob/6d0d6e52b1106e3023b72117ee125711361c5a50/setup/work.cpp#L301-L359) and [file overlay](https://github.com/thebradshaw/laststory-native/blob/6d0d6e52b1106e3023b72117ee125711361c5a50/docs/60fps.md#build-55-the-undub-patch-and-the-battle-start-label) to the PC port. **JS-linger** adapted that work for Android so you can install the patch directly on your device.
 
-**Already on regular 0.44?** [Update in place](../device/README.md#installation) and keep your app data. The launcher can reuse a valid ARM64 cache. The separate **The Last Story Undub** preview has its own storage. If moving from that app, [transfer your saves](../SAVES.md) and import the patch in 0.45.
+**Updating from 0.44?** [Update in place](../device/README.md#installation) and keep your app data. The launcher can reuse a valid ARM64 cache.
 
 ## Install the patch
 
@@ -29,18 +29,6 @@ Return to the launcher, open **Settings → Japanese voices** and choose **Switc
 ## Check playback
 
 Listen to the same spoken line in the opening scene in both languages. Check movie audio, character names and subtitle timing. Restart the app and confirm it remembers your selection. Host tests use synthetic data and cannot confirm in-game playback.
-
-## Separate test build for developers
-
-For a separate installation, follow the [build instructions](../../SIGNING.md) and add `--undub-preview` to the build command.
-
-```sh
-python3 android/device/build_device.py --undub-preview
-```
-
-The output is `build/android/device/Last-Story-Undub-Preview-unsigned.apk`. Sign it with Android Build Tools using your own test key. The portable Windows signer only accepts the matching regular release APK.
-
-**The Last Story Undub** uses `org.laststory.nativeport.undub.portable`. It needs its own game import and compilation. Keep the original app installed. If you want to test an existing save, use [save transfer](../SAVES.md). A normal build keeps the original package ID.
 
 ## Implementation
 

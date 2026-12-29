@@ -1,6 +1,6 @@
 # Optional hybrid preview and private variants
 
-For the main [0.45 on-device edition](device/README.md), use the [release build and signing guide](../SIGNING.md). This guide covers the older desktop-compiled variant and the separate hybrid preview. Each player can build a personal static APK locally with `python3 android/build.py --rvz "/path/to/your-game.rvz" --jobs 4`. Keep the output local. Review a fresh source tree with the [repository checklist](#files-to-exclude). Verify the source suite before building anything for distribution.
+For the main [0.45 on-device edition](device/README.md), use the [release build and signing guide](../SIGNING.md). This developer guide covers the private desktop-compiled variant and the separate hybrid preview. Each player can build a personal static APK locally with `python3 android/build.py --rvz "/path/to/your-game.rvz" --jobs 4`. Keep the output local. Review a fresh source tree with the [repository checklist](#files-to-exclude). Verify the source suite before building anything for distribution.
 
 The Android preview is an unofficial, offline ARM64 application. It reads an original US Wii image of The Last Story (SLSEXJ) chosen by the player. The APK contains the runtime, importer, a small synthetic diagnostic and original launcher artwork. It uses the hybrid CPU path. Private static builds contain translated code from the player's disc and must stay private.
 
@@ -22,7 +22,7 @@ This is the separate hybrid job in the repository workflow. It runs the release 
 | `--portable` | `org.laststory.nativeport.portable` | Legacy development install and local hybrid testing |
 | `--rvz …` or `--portable --static-inputs …` | `org.laststory.nativeport.static.portable` | Private static translation, never distribute |
 
-All installs keep data in their own Android sandbox. Switching IDs requires a fresh import. Updating an install requires the same ID and signing certificate. Keep the current installation if you need its saves. The launcher [transfers saves](SAVES.md) between compatible 0.27 builds. Earlier versions lack an export command.
+All installs keep data in their own Android sandbox. Switching IDs requires a fresh import. Updating an install requires the same ID and signing certificate. If you change app IDs, [transfer your saves](SAVES.md) and check your progress before removing the original installation.
 
 ## Hybrid preview release gate
 

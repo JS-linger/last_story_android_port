@@ -2,13 +2,11 @@
 
 ## Installation
 
-**Updating from regular 0.44** — Save in the game, exit to the launcher and install the signed 0.45 APK over the existing app. Keep app data intact. Both releases use the same app ID (`org.laststory.nativeport.wiikit.portable`), signing certificate and save directory. Saves and settings carry over automatically. A manual backup is optional.
+**Updating from 0.44** — Save in the game, exit to the launcher and install the signed 0.45 APK over the existing app. Keep app data intact. Both releases use the same app ID (`org.laststory.nativeport.wiikit.portable`), signing certificate and save directory. Saves and settings carry over automatically. A manual backup is optional.
 
 Open the launcher and wait for **Play**. It checks your existing game and links the new runtime with your [cached ARM64 code](#arm64-cache). Leave at least 512 MiB free for the compiler check. An intact cache avoids a full compile. If the cache is missing or fails verification, the launcher can rebuild from the installed game. **Recompile on device** forces a full build, so skip it for a normal update.
 
 **First installation** — Install a signed ARM64 APK on Android 9 or newer with OpenGL ES 3.2. Choose your own US RVZ (disc ID `SLSEXJ`). Keep the launcher open for extraction and compilation. Allow about 6 GB of internal storage in addition to your RVZ. The launcher will enable **Play** when preparation finishes.
-
-**Moving from the separate 0.44 Undub Preview or 0.43 and earlier** — These apps use different package IDs. Their game imports and compiled code stay private to each app. Keep the old app installed until you have [transferred your saves](../SAVES.md) and checked your progress in regular **Play**.
 
 **Japanese voices (experimental)** — English is the default. Once **Play** is available, import your own [UNDUB v1.2 patch or prepared PC folder](../undub/README.md) under **Settings → Japanese voices**. Allow an extra 2.5 GB for the installed patch. You can switch languages without recompiling.
 
@@ -51,7 +49,7 @@ A changed translator, compiler, flags, target, headers, missing key or invalid o
 
 Use **Play** with 3× Smooth 60. It targets 30 game updates per second with an interpolated picture between updates. Existing graphics settings carry over. No manual shader warm-up is required. Choose **Settings → Graphics** to change the picture or turn on the FPS display for the next launch. The following tools are under **Settings → Advanced**.
 
-- **Performance → Improved motion interpolation** is on by default. Since 0.41 it checks the common pivot of moving equipment during ordinary Play, including the first stride after a pause. Turn it off, save and start Play again to use 0.23 position matching without recompiling. This also disables the newer weapon and joint corrections. Compare regular Play sessions at the same graphics settings. Benchmark uses its own presets.
+- **Performance → Improved motion interpolation** is on by default. It checks the common pivot of moving equipment during ordinary Play, including the first stride after a pause. Turn it off, save and start Play again to use baseline position matching without recompiling. This also disables the weapon and joint corrections. Compare regular Play sessions at the same graphics settings. Benchmark uses its own presets.
 - **Record frame timings and motion samples** saves timing data during dedicated presentation. With Improved motion on, ordinary Play also stores up to 256 numerical samples of interpolated draws locally. To share a run, exit to **Last performance → Export trace → Save ZIP** before the next Play. Choose **Without images** if offered. This works without marking a glitch or recording images. Nothing is sent automatically. Turning timing collection off leaves the correction enabled.
 - **Prepare shaders before play** loads existing programs. A sparse installation starts by compiling directly, then unlocks background compilation when 96 program sources are available. First-use stutters are still possible.
 - **Compile new shaders in the background** is on by default. A single worker prioritises recurring materials and warms the specialised shader in a shared EGL context. The renderer switches after a complete frame when the GPU signals readiness. If sharing fails, the previous shader policy remains available. Disable this option while keeping preparation enabled to compare the previous behaviour.
@@ -94,17 +92,19 @@ Host tests use Mesa EGL. They cover a 96-material burst, delayed GPU fences, res
 
 ### Motion checks
 
-Run the [0.40 weapon replay](WEAPON.md), [0.39 attachment checks](SHARED.md), [0.38 motion guard tests](GUARD.md), [0.37 replay checks](REPLAY.md), [0.35 placement checks](PLACEMENT.md), [0.34 scenery checks](SCENERY.md) and [0.33 pose tests](MOTION.md) alongside the earlier grip and blade controls. The first pass reproduces older motion errors deliberately.
+Run the [weapon replay](WEAPON.md), [attachment checks](SHARED.md), [motion guard tests](GUARD.md), [replay checks](REPLAY.md), [placement checks](PLACEMENT.md), [scenery checks](SCENERY.md) and [pose tests](MOTION.md) alongside the earlier grip and blade controls. The first pass reproduces older motion errors deliberately.
 
 ```sh
 TLS_TEST_MOTION_COMPARE=1 TLS_TEST_ATTACHMENT_ONLY=1 bash android/tests/interpolation.sh
 ```
 
-### Earlier walking and turning checks
+### Walking and turning checks
 
 Five synthetic scenes each draw the grip and blade separately on the GLES target. The test reads back both parts after each real and interpolated frame. It checks their horizontal centres against the authored motion and measures area to detect shrinking on mirrored turns. Failure means either centre is off by over one internal pixel or either area changes by over 3%.
 
-| Test | 0.29 failures | 0.30 failures |
+The table compares failures in the same test cases before and after the fix.
+
+| Test | Before | After |
 | --- | ---: | ---: |
 | Small movements far from the world origin | 17/57 | 0/57 |
 | Another mesh uses the same tag | 8/57 | 0/57 |

@@ -1,24 +1,26 @@
 # The Last Story Native · Android 0.45
 
-The [0.45 on-device edition](device/README.md) compiles the supported US Wii release locally. Start with that guide for phones and handhelds. This file also preserves development notes for earlier test versions, the separate hybrid variant and private static builds. See [building and signing](../SIGNING.md) for the current public installer.
+The [0.45 on-device edition](device/README.md) compiles the supported US Wii release locally. Start with that guide for phones and handhelds. This file also preserves development notes for internal test builds, the separate hybrid variant and private static builds. See [building and signing](../SIGNING.md) for the current public installer.
 
 ## Install on a Galaxy S25 Ultra or Odin 3
 
-See [installation and migration](device/README.md#installation) before moving from a previous preview.
+**Updating from 0.44** — Save in the game, exit to the launcher and [install the signed 0.45 APK over the existing app](device/README.md#installation). Open the launcher and wait for **Play**. Your saves and settings carry over. A valid ARM64 cache avoids a full compile.
 
-1. Install the signed **The Last Story Native 0.45**. Update 0.44 in place to keep your saves and reuse verified ARM64 code. If you use 0.43 or the separate Undub Preview, keep it installed until you have transferred your saves.
+**First installation**
+
+1. Install the signed **The Last Story Native 0.45** APK.
 2. Open **Settings → Touch controls**. Try the buttons and drag both sticks, adjust size, opacity and haptics, then choose **Done**. The settings carry over to the next launch. **Settings → Advanced → Run diagnostics** separately tests the interpreter, graphics, audio and physical gamepad.
-3. On a fresh install leave roughly 6 GB free in internal storage in addition to your original RVZ. Tap **Choose RVZ** and select your own unmodified US Wii release (`SLSEXJ`) in Android’s file picker. A local file on the device or a microSD card works if the provider allows random access. Copy cloud files to local storage first. No PC conversion or compilation is required.
+3. Leave roughly 6 GB free in internal storage in addition to your original RVZ. Tap **Choose RVZ** and select your own unmodified US Wii release (`SLSEXJ`) in Android’s file picker. A local file on the device or a microSD card works if the provider allows random access. Copy cloud files to local storage first. No PC conversion or compilation is required.
 4. Keep the launcher open during the one-time extraction and compilation. It checks the disc ID and executable revision, extracts into a private staging directory, verifies the file list and enables **Play**. Subsequent launches use the installed copy. You can cancel an import without deleting a previous install. Replacing an existing import needs room for the new copy in addition to the current one.
 5. If launch fails, reopen the app and use **Settings → Advanced → Copy last log**. Share the relevant diagnostic text only. Save a copy of the log before trying another launch.
 
-**Choose folder** remains available for an existing extraction containing `sys/`, `files/`, `ticket.bin` and `tmd.bin`. If 0.2 previously accepted a folder without complete metadata, reimport the RVZ. Raw ISO, WBFS, WIA and ZIP files are unsupported.
+**Choose folder** remains available for an existing extraction containing `sys/`, `files/`, `ticket.bin` and `tmd.bin`. If the folder lacks metadata, import the RVZ instead. Raw ISO, WBFS, WIA and ZIP files are unsupported.
 
 The portable app requests read access to the selected file or folder through the system picker. It runs offline and leaves the original unchanged. The app stores the extracted game, `nand/` saves, controls and logs in private storage for the selected app ID. The SDL activity runs in a separate process so the importer can reopen after a failed launch. Uninstalling the portable app deletes its copy and saves. Use **Manage saves** to [back up and restore regular saves](SAVES.md) before uninstalling. Keep your original RVZ.
 
 ## Audio output
 
-Start with **Balanced**. If you hear distortion, return to the launcher, select **Settings → Audio → Compatibility**, save and start Play again. **Original** restores the 0.42.1 output settings. See [audio modes and troubleshooting](device/README.md#audio).
+Start with **Balanced**. If you hear distortion, return to the launcher, select **Settings → Audio → Compatibility**, save and start Play again. **Original** requests low-latency AAudio with 256 frames. See [audio modes and troubleshooting](device/README.md#audio).
 
 ## Pause and navigation
 
@@ -26,13 +28,18 @@ Use Android Back, the edge swipe, the pause icon, Escape or both stick clicks to
 
 The [pause guide](device/README.md#pause-and-controls) explains sleep, controller input and touch preferences. To move progress to another device use [Manage saves](SAVES.md).
 
-## Historical changes in 0.27
+<details>
+<summary>Internal development history</summary>
 
-The 0.27 static variant uses the static CPU pipeline, game timing and renderer from the Android 0.23 snapshot. The [personal build command](#private-arm64-compilation-with-the-portable-launcher) reads the two compilation inputs directly from a local RVZ. The phone imports the game data separately. Compiling on the phone is outside that older build.
+The first public Android build was 0.44. These notes describe internal tests that informed its design.
+
+### Static compilation
+
+The static variant compiles the game on a PC. The [personal build command](#private-arm64-compilation-with-the-portable-launcher) reads the two compilation inputs directly from a local RVZ. The phone imports the game data separately.
 
 New installations can compile material shaders on first use. The benchmark runs a separate preparation pass to reduce the influence of an empty shader cache. **Manage saves** adds backup, restore and one local undo for regular Play. The new package name isolates this install from older builds.
 
-## Changes in 0.23
+### Launcher and renderer changes
 
 The Android launcher uses original adaptive artwork, including a themed icon layer for Android 13 and newer. First launch presents the US RVZ and folder choices. After import the primary action becomes **Play**. Open **Settings → Advanced** for diagnostics and logs or **Settings → Game files** to replace an import. **Back** stays visible as you scroll in both Settings and Advanced. The developer export is available only on hybrid installs with a verified import.
 
@@ -40,23 +47,25 @@ New installs start with the FPS overlay hidden. The hybrid preview also starts w
 
 The renderer keeps transform buffers and camera scratch space between frames. It skips zeroing 1,436 bytes per reused draw before overwriting the same data. Replay uses only live draws. A new 3× pixel test covers two consecutive camera cuts and the first subsequent midpoint. Deliberate cut suppression, visual settings and display scheduling remain unchanged.
 
-The [public preview workflow](PUBLIC.md) builds a separate hybrid package with no game inputs. Use `bash android/tests/public.sh` for a local build and preflight. The release signing option is isolated from static translation. The workflow makes no uploads.
+The [hybrid build workflow](PUBLIC.md) builds a separate hybrid package with no game inputs. Use `bash android/tests/public.sh` for a local build and preflight. The release signing option is isolated from static translation. The workflow makes no uploads.
 
-## Changes in 0.22
+### Scene changes and texture uploads
 
-**Performance → Optimise scene changes** is on by default. The renderer reuses the saved colour and depth image for the single intermediate picture in Smooth 60. Multiple replays keep separate snapshots. The renderer can also discard the previous contents of a fully overwritten intermediate colour target. Timing, resolution, bloom, interpolation rules and game speed are unchanged. Switching this option off restores the 0.21 upload and copy paths.
+**Performance → Optimise scene changes** is on by default. The renderer reuses the saved colour and depth image for the single intermediate picture in Smooth 60. Multiple replays keep separate snapshots. The renderer can also discard the previous contents of a fully overwritten intermediate colour target. Timing, resolution, bloom, interpolation rules and game speed are unchanged. Switching this option off restores the previous upload and copy paths.
 
 With **Direct graphics uploads** enabled, the app probes the driver by uploading and reading back a small texture. Supported drivers can use a 32 MiB coherent pixel unpack buffer for RGBA8 transfers from 128 KiB through 4 MiB. The renderer polls fences without waiting. It uses the ordinary path when all eight pages are busy, a transfer is ineligible or the driver fails the probe. The startup log includes `ES unpack` when probing. CPU copies, GPU work and driver synchronisation can still cost time.
 
-In the S25 Ultra 0.21 trace, 50 of 14,286 known display intervals exceeded 25 ms. Seventeen of 22 camera cuts had a hold on the cut or the next picture. A hard cut can skip a midpoint to avoid blending two scenes. A separate 25,586 KiB texture burst took 35.45 ms in upload calls, with 108.2 and 91.5 ms screen intervals nearby. This burst also appeared before scoring in each of the six 0.20 benchmark passes. The upload change targets that recurring workload. The local tests establish rendering correctness on synthetic scenes. Any improvement on the phone remains unmeasured.
+In an S25 Ultra trace before this change, 50 of 14,286 known display intervals exceeded 25 ms. Seventeen of 22 camera cuts had a hold on the cut or the next picture. A hard cut can skip a midpoint to avoid blending two scenes. A separate 25,586 KiB texture burst took 35.45 ms in upload calls, with 108.2 and 91.5 ms screen intervals nearby. This burst also appeared before scoring in each of six earlier benchmark passes. The upload change targets that recurring workload. The local tests establish rendering correctness on synthetic scenes. Any improvement on the phone remains unmeasured.
 
-## Changes in 0.21
+### Display deadlines
 
-**Protect short display deadlines** is on by default in **Performance**. When the phone is running at a matched 60 Hz and predicts less than 12 ms of positive compositor latency, the presenter requests one refresh later. It caps the request at 24 ms ahead of the scheduling decision. This can add up to one refresh of latency. It leaves the game update rate, swap deadlines, queue depth and interpolation settings alone. The option requires adaptive pacing, **Space out late frames**, **Reduce GPU stalls** and **Steady scene transitions**. Turn only the new option off to compare 0.20 display timing.
+**Protect short display deadlines** is on by default in **Performance**. When the phone is running at a matched 60 Hz and predicts less than 12 ms of positive compositor latency, the presenter requests one refresh later. It caps the request at 24 ms ahead of the scheduling decision. This can add up to one refresh of latency. It leaves the game update rate, swap deadlines, queue depth and interpolation settings alone. The option requires adaptive pacing, **Space out late frames**, **Reduce GPU stalls** and **Steady scene transitions**. Turn only this option off to compare baseline display timing.
 
 The last display copy of an interpolated frame can now discard the temporary depth buffer. The next replay restores it before use. This allows mobile GPUs to avoid a redundant memory write. The gain depends on the driver.
 
-The 0.20 Galaxy S25 Ultra benchmark had 171 missing gameplay display timestamps. All coincided with an 8.33 ms compositor prediction. The last two passes also contained 128 confirmed gaps over 25 ms during transition and gameplay, even though each gameplay section submitted 600 frames. The timing change targets this pattern. Replaying the recorded swaps tests which deadlines the app requests. Only a phone can tell us how Android actually presents them.
+An earlier Galaxy S25 Ultra benchmark had 171 missing gameplay display timestamps. All coincided with an 8.33 ms compositor prediction. The last two passes also contained 128 confirmed gaps over 25 ms during transition and gameplay, even though each gameplay section submitted 600 frames. The timing change targets this pattern. Replaying the recorded swaps tests which deadlines the app requests. Only a phone can tell us how Android actually presents them.
+
+</details>
 
 ## Unattended gameplay benchmark
 
@@ -69,10 +78,10 @@ Each measured pass starts a fresh game process with an empty temporary save dire
 | Profile | Difference from Standard |
 | --- | --- |
 | Standard | Current pacing and renderer, 100% bloom, normal ray resolution and colour grading |
-| 0.21 renderer | Keeps current timing and disables **Optimise scene changes** |
+| Baseline (labelled `0.21 renderer` in the app) | Internal comparison profile that keeps current timing and disables **Optimise scene changes** |
 | Light effects | Keeps current pacing, turns off bloom and halves ray resolution |
 
-The full order is Standard normal, 0.21 renderer fast, Light effects normal, Light effects fast, 0.21 renderer normal and Standard fast. Each pair has the same average position. This reduces bias from a steady temperature change. Driver caching, clocks and changing thermals can still influence the results. Each condition runs once. The shorter suite runs Standard, 0.21 renderer and Light effects in that order.
+The full order is Standard normal, Baseline fast, Light effects normal, Light effects fast, Baseline normal and Standard fast. Each pair has the same average position. This reduces bias from a steady temperature change. Driver caching, clocks and changing thermals can still influence the results. Each condition runs once. The shorter suite runs Standard, 0.21 renderer and Light effects in that order.
 
 ### What the runner checks
 
@@ -84,9 +93,9 @@ Scores use Android display timestamps. Intervals are assigned to the phase of th
 
 For each interval over 25 ms, the score adds its excess above the typical frame period and scales to one minute. Lower scores indicate less time spent holding a frame. Each phase contributes equally, as does each selected speed. A short phase can be sensitive to a single hitch. A score requires the selected resolution, sufficient display coverage, ordered route markers and a complete capture. A comparison also requires every scheduled pass, the same initial scene ID and actor movement in each run. The launcher never applies a result automatically.
 
-Since 0.21, when fewer than 90% of a phase’s intervals or too little of its duration are observed, the report keeps known gap counts and withholds that phase’s FPS. It separates missing timestamps on real and intermediate pictures, explicit invalid presentation events from EGL, and exposure to short compositor predictions. Compare similar exposure across profiles. A missing timestamp can obscure two adjacent intervals. It does not establish a dropped picture by itself.
+When fewer than 90% of a phase’s intervals or too little of its duration are observed, the report keeps known gap counts and withholds that phase’s FPS. It separates missing timestamps on real and intermediate pictures, explicit invalid presentation events from EGL, and exposure to short compositor predictions. Compare similar exposure across profiles. A missing timestamp can obscure two adjacent intervals. It does not establish a dropped picture by itself.
 
-The 0.22 benchmark also reports the largest texture burst of at least 4 MiB before the scored scene. It shows the host upload time, whether any upload used the unpack buffer and the worst confirmed display interval across up to six swaps starting at the burst. Compare Standard with the 0.21 renderer at the same speed. This diagnostic stays outside the phase score. Earlier exports retain their original profile names.
+The benchmark also reports the largest texture burst of at least 4 MiB before the scored scene. It shows the host upload time, whether any upload used the unpack buffer and the worst confirmed display interval across up to six swaps starting at the burst. Compare Standard with Baseline at the same speed. This diagnostic stays outside the phase score. Earlier exports retain their original profile names.
 
 ### One export for the whole suite
 
@@ -95,17 +104,17 @@ The 0.22 benchmark also reports the largest texture burst of at least 4 MiB befo
 To inspect the suite locally with Python 3, choose a new output folder. These commands use the Standard fast-forward pass as an example.
 
 ```sh
-python3 android/tools/benchmark_trace.py --input TLS-Benchmark-0.29.zip --out suite29
-python3 android/tools/gameplay_trace.py --input suite27/pass1/frames.bin --out suite27/standard-fast
+python3 android/tools/benchmark_trace.py --input TLS-Benchmark-0.45.zip --out suite45
+python3 android/tools/gameplay_trace.py --input suite45/pass1/frames.bin --out suite45/standard-fast
 ```
 
-Each profile uses an even pass number for normal speed and the next odd number for fast-forward. Standard uses 0 and 1, 0.21 renderer 2 and 3, and Light effects 4 and 5. The splitter writes a machine-readable index and copies complete timing rings into `suite27/qa` for offline pacing tests. The pass directories also contain incomplete diagnostics when available. The events file uses nanoseconds since the start of the timing ring. The state markers capture changes in menu, actor, mask, event and speed flags for diagnosing an interrupted route. A replay can compare scheduling policies against captured arrivals. Actual phone display timing still comes from the physical run.
+Each profile uses an even pass number for normal speed and the next odd number for fast-forward. Standard uses 0 and 1, Baseline 2 and 3, and Light effects 4 and 5. The splitter writes a machine-readable index and copies complete timing rings into `suite45/qa` for offline pacing tests. The pass directories also contain incomplete diagnostics when available. The events file uses nanoseconds since the start of the timing ring. The state markers capture changes in menu, actor, mask, event and speed flags for diagnosing an interrupted route. A replay can compare scheduling policies against captured arrivals. Actual phone display timing still comes from the physical run.
 
-To compare presentation requests for a 0.20 through 0.45 export, build the replay tool against EGL and use another empty destination.
+To compare presentation requests for a benchmark export with timing data, build the replay tool against EGL and use another empty destination.
 
 ```sh
 c++ -std=c++20 -O2 -Iandroid/native android/tools/replay_trace.cpp -lEGL -o /tmp/tls-replay
-python3 android/tools/benchmark_trace.py --input TLS-Benchmark-0.20.zip --out suite20 --compare-targets /tmp/tls-replay
+python3 android/tools/benchmark_trace.py --input TLS-Benchmark-0.45.zip --out suite45-compare --compare-targets /tmp/tls-replay
 ```
 
 The replay first verifies recorded decisions. It writes per-picture targets to each pass directory and phase counts to `targets.json`. Compare the number of requests less than 12 ms ahead of the captured swap. Workloads keep their observed arrival times and service costs, so these counts measure a scheduling change only.
@@ -165,12 +174,12 @@ The private ARM64 translation uses the existing speed and counter instrumentatio
 
 ## Cave highlights and pixel tracing
 
-Version 0.27 starts each session in **Highlights**. To compare the same shot, keep **Show FPS and render time** on and tap the FPS strip at the bottom. Each tap changes the colour calculation immediately. The title screen’s illuminated right ledge and wet floor are useful places to look. The shader cache uses the same directory as 0.8 through 0.18. Switching colours can introduce new shader variants.
+The internal colour test starts each session in **Highlights**. To compare the same shot, keep **Show FPS and render time** on and tap the FPS strip at the bottom. Each tap changes the colour calculation immediately. The title screen’s illuminated right ledge and wet floor are useful places to look. Switching colours can introduce new shader variants.
 
 | Tap order | RGB calculation |
 | --- | --- |
 | Highlights (default) | Uses Precise and caps positive overflows when converting an RGB register to bytes on perspective materials using normals, tangents or indirect textures. |
-| Original | Uses the 0.7 shift-based calculation and byte wrapping. |
+| Original | Uses the original shift-based calculation and byte wrapping. |
 | Precise | Uses the original byte wrapping and expresses the 3-D RGB interpolation as two nonnegative weighted products with explicit rounding. |
 | Highlights | Returns to the default for comparison. |
 
@@ -190,7 +199,7 @@ With fewer than 64 cached sources the device build initially compiles directly. 
 
 ### Compare scheduling manually
 
-Use **3× · Smooth 60** with normal **Play**. Leave **Space out late frames**, **Reduce GPU stalls**, **Steady scene transitions** and **Adjust late midpoints** on in **Performance**. For comparison with 0.18 scheduling, turn off **Protect short display deadlines** and **Adjust late midpoints**. Both choices keep the new renderer changes. Use the same save, route and shader cache. Watch the same sequence normally in both runs before trying fast-forward in each. Export each run before starting another.
+Use **3× · Smooth 60** with normal **Play**. Leave **Space out late frames**, **Reduce GPU stalls**, **Steady scene transitions** and **Adjust late midpoints** on in **Performance**. To compare baseline scheduling, turn off **Protect short display deadlines** and **Adjust late midpoints**. Both choices keep the new renderer changes. Use the same save, route and shader cache. Watch the same sequence normally in both runs before trying fast-forward in each. Export each run before starting another.
 
 When three fresh interpolated frames arrive within 3 ms after their predicted compositor deadlines, the presenter moves the schedule forward by one refresh. It keeps the current swap time and limits the next planned wait to 20 ms. This experiment requires a matched 60 Hz display with at least 35 ms of predicted compositor latency. A full queue, a camera cut or a recovery breaks the sequence. It can trade a brief delay for more consistent delivery. Check actual display intervals on the device.
 
@@ -200,7 +209,7 @@ On a camera cut, the renderer avoids interpolating between unrelated images. Whe
 
 The presenter keeps at least 15.5 ms between its scheduling decision and the next planned swap even with a short compositor prediction on matched 60 and 120 Hz displays. On a 120 Hz panel, when the current submission is late by a physical refresh and the queue has room, it can move the target one refresh later to avoid a long interval followed by a short one. Android determines the actual display time. Fractional refresh patterns such as 90 and 144 Hz retain their shorter slots.
 
-The 0.17 GPU scheduling changes remain on. The renderer submits a real frame to the GPU before the CPU builds its interpolated midpoint. The presenter requests high priority on compatible EGL drivers and falls back to the standard context. If two prior GPU frames are still pending and a new pair would overflow the three-picture queue, the renderer skips that midpoint and tries again on the next update. This can leave one step at 30 fps. Turning off **Reduce GPU stalls** selects 0.16 scheduling. Turning off **Space out late frames** selects 0.15 scheduling.
+The renderer submits a real frame to the GPU before the CPU builds its interpolated midpoint. The presenter requests high priority on compatible EGL drivers and falls back to the standard context. If two prior GPU frames are still pending and a new pair would overflow the three-picture queue, the renderer skips that midpoint and tries again on the next update. This can leave one step at 30 fps.
 
 With dedicated presentation, the FPS strip shows **Gap** when the longest measured display interval in a reporting window exceeds 25 ms. A steady swap count can hide a long hold followed by several fast swaps. **Last performance** reports the active timing mode. In the log, `perf: overlap` lists early frame submissions, skips under pressure and context priority. A missing display timestamp leaves the actual interval unknown.
 
@@ -223,46 +232,48 @@ The ZIP contains **frames.bin**, **metadata.txt** and optionally **scenes.bin**.
 These steps run on the development host. Choose a new output directory for each export.
 
 ```sh
-python3 android/tools/gameplay_trace.py --input /path/to/TLS-Trace-0.19.zip --out run19
+python3 android/tools/gameplay_trace.py --input /path/to/TLS-Trace-0.45.zip --out run45
 c++ -std=c++20 -O2 -Iandroid/native android/tools/replay_trace.cpp -lEGL -o /tmp/tls-replay
-/tmp/tls-replay run19/frames.bin
+/tmp/tls-replay run45/frames.bin
 ```
 
-Open **run19/index.html** locally to step between bookmarks, display gaps, camera cuts, uneven 120 Hz pairs, individual pictures and optional thumbnails. For a rolling clip the viewer starts at the first retained mark and reports how many interpolated images have both adjacent real images. Step backwards to inspect the movement before the mark. The blue series switches between the interval between successive swap starts and the time spent inside each swap. The purple bar identifies a run of at least three invalid interpolated timestamps bracketed by real images with known display times. These spans are counted separately from confirmed display gaps. The session summary compares how soon the next swap followed a valid or invalid midpoint. The Python reader uses the standard library. It also writes a summary, CSV and trace-event JSON. The C++ replay needs Linux EGL headers and a library. No game assets or running GPU are needed for replay.
+Open **run45/index.html** locally to step between bookmarks, display gaps, camera cuts, uneven 120 Hz pairs, individual pictures and optional thumbnails. For a rolling clip the viewer starts at the first retained mark and reports how many interpolated images have both adjacent real images. Step backwards to inspect the movement before the mark. The blue series switches between the interval between successive swap starts and the time spent inside each swap. The purple bar identifies a run of at least three invalid interpolated timestamps bracketed by real images with known display times. These spans are counted separately from confirmed display gaps. The session summary compares how soon the next swap followed a valid or invalid midpoint. The Python reader uses the standard library. It also writes a summary, CSV and trace-event JSON. The C++ replay needs Linux EGL headers and a library. No game assets or running GPU are needed for replay.
 
 A picture gets one ID at enqueue, even if the queue later evicts it. The worker adds the dequeue, blit submission, deadlines and window swap times. The asynchronous Android EGL history attaches GPU completion, compositor latch and display results to the original picture by ID. Missing events, surface transitions and uncertain intervals remain separate from known gaps. Render time covers work before midpoint replay and repeats on both members of a pair. Midpoint time is CPU wall time inside replay. Draw, shader, matching and guest wait counters are deltas since the preceding enqueue. Sum them over the pair for a game frame. Missed or rejected matches can be intentional. An isolated count does not diagnose visual corruption.
 
 For each mark, the analyser separates the preceding three seconds from the following second. It reports holds, uncertain intervals and jumps, with a scene label at the longest measured hold in each window when available. A hold lasts more than 25 ms. A cluster contains at least two holds whose successive end times are at most 250 ms apart. The jump view flags multiple picture steps in a 12.50–20.83 ms interval. An intentional scene cut can cause this too. A timing capture alone cannot establish what moved on screen.
 
-Starting with 0.17, the recording packs extra fields into the picture flags. Bit values 4096, 8192 and 16384 identify the new policy, an early real-frame submission and a skipped midpoint under pressure. Both pictures in a pair can carry the same early submission flag. Values 32768 and 65536 record a nonblocking producer fence check and a pending result. Values 131072 and 262144 indicate verified high EGL priority and two or more prior GPU frames still pending before an eligible replay. Bits 19–24 count texture storage calls up to 63. Bits 25–31 record submitted texture bytes in units of 128 KiB, rounded up and capped at 127 units. Both texture counters reset at enqueue.
+#### Trace format
 
-Version 0.18 introduced trace format 2. Version 0.27 keeps the same format and 256 bytes per picture. The upper 16 bits of the old input queue depth store activity flags. Low bits record observations since the last enqueue. These include THP decoder calls (1), event updates (2), title updates (4), loading requests including suppressed ones (8), blocking disc read requests (16), camp draws (32), black mask draws (64) and movie updates when task logging is enabled (128). The guest may run ahead of the renderer. No individual flag proves that a cutscene or fast-forward was visible. Presenter flags record 0.18 transition scheduling (256), an adjusted cut (512), a one-refresh adjustment (1024), 0.19 midpoint scheduling (2048) and a late midpoint correction (4096).
+The replay tools support internal test captures as well as public builds. The recording packs extra fields into the picture flags. Bit values 4096, 8192 and 16384 identify the new policy, an early real-frame submission and a skipped midpoint under pressure. Both pictures in a pair can carry the same early submission flag. Values 32768 and 65536 record a nonblocking producer fence check and a pending result. Values 131072 and 262144 indicate verified high EGL priority and two or more prior GPU frames still pending before an eligible replay. Bits 19–24 count texture storage calls up to 63. Bits 25–31 record submitted texture bytes in units of 128 KiB, rounded up and capped at 127 units. Both texture counters reset at enqueue.
+
+Trace format 2 uses 256 bytes per picture. The upper 16 bits of the old input queue depth store activity flags. Low bits record observations since the last enqueue. These include THP decoder calls (1), event updates (2), title updates (4), loading requests including suppressed ones (8), blocking disc read requests (16), camp draws (32), black mask draws (64) and movie updates when task logging is enabled (128). The guest may run ahead of the renderer. No individual flag proves that a cutscene or fast-forward was visible. Presenter flags record transition scheduling (256), an adjusted cut (512), a one-refresh adjustment (1024), midpoint scheduling (2048) and a late midpoint correction (4096).
 
 The upper halves of the previous output depth, width and height store host time spent obtaining decoded texture pixels (including synchronous decoding), allocating texture storage and submitting uploads, respectively. Each is measured in microseconds, capped at 65,535. GPU work can finish later. The upper 32 bits of the previous render duration store submitted texture data in KiB, rounded up. The counters reset on enqueue.
 
-In 0.21 the activity field also records whether short deadline protection is enabled (8192), whether the clock extended a request (16384) and whether EGL explicitly returned an invalid display timestamp (32768). These bits are separate from the picture flags.
+The activity field also records whether short deadline protection is enabled (8192), whether the clock extended a request (16384) and whether EGL explicitly returned an invalid display timestamp (32768). These bits are separate from the picture flags.
 
-Version 0.22 adds the `EV22` tag at header offset 48. In tagged records, the upper halves of the link and learned counts (+144 and +148) carry the low and high halves of the foreground event ID. The high byte of the fallback count (+152) contains flags for sampled state, foreground, fast-forward, eligibility, field and cinematic mode in bits 0 through 5. Bit 31 of the upload size (+244) marks pictures with at least one streamed upload. The updated tools mask these fields only for tagged traces.
+Check for the `EV22` tag at header offset 48. In tagged records, the upper halves of the link and learned counts (+144 and +148) carry the low and high halves of the foreground event ID. The high byte of the fallback count (+152) contains flags for sampled state, foreground, fast-forward, eligibility, field and cinematic mode in bits 0 through 5. Bit 31 of the upload size (+244) marks pictures with at least one streamed upload. The updated tools mask these fields only for tagged traces.
 
 The static game thread samples state once per game swap during capture. The render thread records the latest sample at enqueue, which can be ahead of the visible picture. Use the timeline and the ±250 ms event windows to review scene and actual fast-forward changes. They do not establish a button press or the exact scan-out of a scene cut. Older captures lack these samples.
 
-The replay reads captures from 0.15 through 0.45. It checks the production clock's deadlines, targets and pacing decisions against the captured timing inputs and reconstructs queue evictions. Older recordings lack the extra timing and activity measurements. Picture flag 512 identifies the 0.16 spacing guard, 1024 marks a spacing adjustment for the next deadline and 2048 marks a recovery. At the beginning of a truncated ring the initial clock phase is an estimate. A separate experiment feeds the recorded arrivals and CPU service costs in presentation order through nine queue-depth and preparation-lead combinations under six timing policies. Version 0.20 retained policy 19. Compare the six **depth 3 lead 3 ms** rows for normal adaptive operation. The results include evictions, adjacent real pictures, queue age and counts of short or long intervals between swap starts. The service sample count limits the number of pictures the model can process. Remaining pictures at the end of a run can still be queued. The boundary count measures midpoints near a predicted compositor deadline. A shift moves the schedule forward after three qualifying midpoints. Neither count measures visible drops. The experiment holds the producer and service costs fixed. Changes to the queue can alter driver and game behaviour on the phone, so the results are hypotheses to test on hardware. The recording contains neither full game state nor a GPU command stream.
+The replay checks the production clock's deadlines, targets and pacing decisions against the captured timing inputs and reconstructs queue evictions. Older recordings lack the extra timing and activity measurements. Picture flag 512 identifies the spacing guard, 1024 marks a spacing adjustment for the next deadline and 2048 marks a recovery. At the beginning of a truncated ring the initial clock phase is an estimate. A separate experiment feeds the recorded arrivals and CPU service costs in presentation order through nine queue-depth and preparation-lead combinations under six timing policies. The baseline uses policy 19. Compare the six **depth 3 lead 3 ms** rows for normal adaptive operation. The results include evictions, adjacent real pictures, queue age and counts of short or long intervals between swap starts. The service sample count limits the number of pictures the model can process. Remaining pictures at the end of a run can still be queued. The boundary count measures midpoints near a predicted compositor deadline. A shift moves the schedule forward after three qualifying midpoints. Neither count measures visible drops. The experiment holds the producer and service costs fixed. Changes to the queue can alter driver and game behaviour on the phone, so the results are hypotheses to test on hardware. The recording contains neither full game state nor a GPU command stream.
 
-### Compare adaptive frame pacing with 0.13 timing
+### Compare adaptive and fixed frame pacing
 
-Keep **Even frame pacing (Smooth 60)**, **Dedicated presentation thread** and **Adaptive frame pacing** enabled in **Performance**. All three default to on. Use **Play** at **3× · Smooth 60**. Pan through the same busy area for 30–60 seconds once its shaders are warm. Exit to the launcher and use **Last performance** → **Copy report** before launching again. Each launch replaces the previous log. Repeat the route with only **Adaptive frame pacing** switched off. This retains the 0.14 CPU changes and uses the 0.13 presentation policy. To test the 0.12 single-context path, turn off **Dedicated presentation thread**.
+Keep **Even frame pacing (Smooth 60)**, **Dedicated presentation thread** and **Adaptive frame pacing** enabled in **Performance**. All three default to on. Use **Play** at **3× · Smooth 60**. Pan through the same busy area for 30–60 seconds once its shaders are warm. Exit to the launcher and use **Last performance** → **Copy report** before launching again. Each launch replaces the previous log. Repeat the route with only **Adaptive frame pacing** switched off. This keeps CPU scheduling unchanged and selects fixed presentation timing. To test the single-context path, turn off **Dedicated presentation thread**.
 
 The Android presenter uses a second OpenGL ES context on a separate thread. It owns the visible window. The SDL thread still handles input and rendering on an offscreen surface. A completed picture moves into an eight-slot texture ring, with GPU fences on both the write and read sides. No more than three pictures wait for the display at once. On the first overflow the worker drops a waiting midpoint if there is one. With adaptive pacing, repeated overflow before the worker can take a picture removes the oldest waiting image. This preserves a consecutive sequence of recent real and interpolated pictures during recovery. The worker can start the final blit up to 3 ms early and still wait until the planned swap time. The worker releases its lock before a window swap so the renderer can continue even when the swap stalls. Both contexts still share the same GPU.
 
 Smooth 60 starts from the original 59.94 Hz output cadence. With adaptive pacing on a panel close to 60 or 120 Hz, the presenter targets every refresh or every second refresh. It refines the estimate over groups of 32 single picture intervals, ignoring long gaps. The game’s NTSC retrace timer can follow that period by up to 50 microseconds per field (about 0.3%). It runs independently of individual swaps so a blocked swap cannot halt the guest clock. The game still advances at roughly 30 updates per second. Other refresh rates, missing compositor estimates and the fixed policy keep the original retrace period.
 
-The dedicated path reports `(adaptive)` or `(0.13)` after its name. On Android 11 or newer the app requests a compatible refresh rate. Android chooses the actual rate. The **Pacing** entry identifies the path in use.
+The dedicated path reports `(adaptive)` for adaptive timing or `(0.13)` for fixed timing. On Android 11 or newer the app requests a compatible refresh rate. Android chooses the actual rate. The **Pacing** entry identifies the path in use.
 
 | Pacing | Meaning |
 | --- | --- |
 | dedicated + display clock | The worker schedules pictures using EGL compositor deadlines and the current refresh interval. It checks for changes twice a second. |
 | dedicated + timer | The worker uses a monotonic clock because reliable compositor estimates are unavailable. |
-| even 60 + EGL timestamps or timer | The 0.12 path handles presentation between rendering passes. A fallback label indicates that dedicated presentation could not start or continue. |
+| even 60 + EGL timestamps or timer | The single-context path handles presentation between rendering passes. A fallback label indicates that dedicated presentation could not start or continue. |
 | original 60 | Even pacing is disabled. The older timer, texture copy and display behaviour are active. |
 | game retraces | Original 30 or the separate Native 60 trial is active. |
 
@@ -293,10 +304,10 @@ Existing preferences carry over. Changes in **Performance** apply to the next la
 | Record frame timings | On for a fresh static install and off for a fresh hybrid install. Requires the dedicated thread. Keep a rolling file for export from Last performance. |
 | Include game thumbnails | Off by default. Requires recording. Adds a short history of low-resolution game images and enables marked bursts. |
 | Adaptive frame pacing | On by default for the dedicated thread. Controls display rate matching, early blits and recovery after repeated queue overflows. |
-| Space out late frames | On by default with adaptive pacing. Turn off to use 0.15 scheduling on the same build. |
-| Reduce GPU stalls | On by default with late frame spacing. Turn off for 0.16 scheduling. |
-| Steady scene transitions | On by default with Reduce GPU stalls. Turn off for 0.17 scheduling. |
-| Adjust late midpoints | On by default with Steady scene transitions. Turn off for 0.18 scheduling. |
+| Space out late frames | On by default with adaptive pacing. Spaces out submissions after a late frame. |
+| Reduce GPU stalls | On by default with late frame spacing. Submits real frames before building midpoints. |
+| Steady scene transitions | On by default with Reduce GPU stalls. Can hold the outgoing shot for one extra output interval. |
+| Adjust late midpoints | On by default with Steady scene transitions. Adjusts the schedule after three consecutive late midpoints. |
 | Protect short display deadlines | Extend short compositor requests at the matched 60 Hz rate. Enabled by default. |
 | Optimise scene changes | Reuse the single replay target and stream eligible texture bursts. Enabled by default. |
 | Use hybrid instead of static code | Available in a static APK only. Off by default. When checked, the JIT option selects the CPU mode used for comparison. |
@@ -325,7 +336,7 @@ A third line beginning with `perf: streams` separates fallback upload calls and 
 
 The `perf: output` line counts distinct pictures handed to successful swaps. The middle rate is the interpolated portion of that total. Repeated swaps and keep-alives are excluded. Actual display scanout depends on Android. Drops count pictures evicted from the presentation queue. Behind counts skipped replays due to backlog, while cuts count skipped camera transitions. At each game frame boundary the renderer also polls earlier GPU fences without waiting. Pending counts checks with unfinished prior work. Peak is the most prior fences pending, capped at four. Driver buffering can affect both values. Neither gives a GPU duration or a count of missed refreshes.
 
-In one static 0.6 Galaxy S25 Ultra sample, shader parameter updates took 317.2 of 325.9 ms per frame. All three persistent buffers had fallen back to staging with error `0x0500`. The old code could report an allocation failure when only a subsequent query failed. The new path tests allocation and mapping separately. This fixes a reproducible setup issue. On the same phone, 0.7 reported three successful coherent mappings and a median of 30 FPS with about 5 ms of render work in the supplied log. The 22.2 FPS interval included 14.3 ms per frame of shader work. These were different gameplay samples. Audio drop warnings are rate-limited to preserve useful log lines. Playback and game timing are unchanged.
+In a Galaxy S25 Ultra sample from an internal static build, shader parameter updates took 317.2 of 325.9 ms per frame. All three persistent buffers had fallen back to staging with error `0x0500`. The old code could report an allocation failure when only a subsequent query failed. The new path tests allocation and mapping separately. This fixes a reproducible setup issue. On the same phone, internal build 0.7 reported three successful coherent mappings and a median of 30 FPS with about 5 ms of render work in the supplied log. The 22.2 FPS interval included 14.3 ms per frame of shader work. These were different gameplay samples. Audio drop warnings are rate-limited to preserve useful log lines. Playback and game timing are unchanged.
 
 ### Implementation notes
 
@@ -440,7 +451,7 @@ The optional `--sys` argument enables matching against Dolphin's `totaldb.dsy` a
 | Optional diagnostic names | `symbols.tsv` from `build/android/private/generated/` |
 | Native output | `logs/latest.log` |
 
-Saves use the app's private `files/nand/` directory. Shader binaries use its private cache. Keep `build/android/debug.keystore` when rebuilding so updates retain the same signing identity. Uninstalling deletes the app's saves and app-specific files. The portable launcher supports [save transfers](SAVES.md) from 0.27.
+Saves use the app's private `files/nand/` directory. Shader binaries use its private cache. Keep `build/android/debug.keystore` when rebuilding so updates retain the same signing identity. Uninstalling deletes the app's saves and app-specific files. The portable launcher supports [save transfers](SAVES.md).
 
 ## Shared architecture and limits
 
@@ -500,11 +511,11 @@ adb logcat -s TLSRuntime SDL AndroidRuntime
 
 The Linux host test needs a C++20 compiler, EGL and OpenGL ES development headers and Mesa software rendering. It runs the recompiled four-instruction fixture through WiiKit, then exercises shader linking, actual GX command decoding, an indexed quad, scissoring, colour and depth readback, buffer reuse and preservation of renderer bindings. In portable mode it additionally boots a synthetic DOL from a temporary folder, executes branch and hook fixtures and tests the symbol lookup and instruction decoder. The host audio driver is a dummy. `tests/native-check.cpp` can also be linked against the probe libraries for an Android shell test without an Activity.
 
-The `render_options.sh` suite exercises the production display clock and queue policy with a simulated compositor, synthetic jitter and swap delays. It also checks 295,000 geometry matching decisions against the 0.13 full scan. For an isolated CPU benchmark, use the compile command at the top of `android/tests/draw_match.cpp` and run the binary with `--bench`. The profiler script extracts the timing code from the staged renderer and compares clock reads on a synthetic draw workload. These tests require no disc.
+The `render_options.sh` suite exercises the production display clock and queue policy with a simulated compositor, synthetic jitter and swap delays. It also checks 295,000 geometry matching decisions against the original full scan. For an isolated CPU benchmark, use the compile command at the top of `android/tests/draw_match.cpp` and run the binary with `--bench`. The profiler script extracts the timing code from the staged renderer and compares clock reads on a synthetic draw workload. These tests require no disc.
 
 The threaded Mesa tests use two real EGL contexts, 1920×1344 source textures, a forced swap stall, queue overflow, pixel checks, simulated surface replacement and failure recovery. The GX replay test checks seven real and five interpolated pictures on a 2340×1080 surface with a simulated SDL pause and resume, followed by a return to single-context presentation. Mock EGL tests cover compositor estimates at 60, 90, 120 and 144 Hz, refresh changes, timestamp delays and unavailable events. A physical Android run is needed to establish visible smoothness and latency.
 
-The graphics tests round-trip 480 valid launcher configurations and test all 2,048 native flag combinations including the one-launch trial bit. Save tests cover a new game, a populated save, trial writes, repeated launches, symlinks and failed copies. Timing tests compare all timer IDs against `config/counters60.txt` and exercise retrace, event, trigger and speed behaviour across mode changes. They also exercise queue saturation, marker errors and recovery. The Mesa interpolation test checks pixel positions and final blits in all ten scale and frame mode combinations, including duplicate presentations, queue wraparound and recovery from a simulated backlog. Separate process launches check first use, recovery from damaged source, startup compilation, binary reuse and the synchronous option. The warm-up test checks scratch draws and binding restoration. Synthetic clock tests cover pacing, stalls, queue pressure and gaps across reporting intervals. Additional tests exercise the 0.12 texture transfer and legacy blit under queue pressure, a presentation between passes, timestamp extension failure and resumption, reuse of draw matching storage, and uneven intervals with a normal average rate. The optional `--bench` argument to a release build of `tests/draw_index.cpp` measures the seven lookup tables on synthetic draw sets. These tests do not benchmark device performance.
+The graphics tests round-trip 480 valid launcher configurations and test all 2,048 native flag combinations including the one-launch trial bit. Save tests cover a new game, a populated save, trial writes, repeated launches, symlinks and failed copies. Timing tests compare all timer IDs against `config/counters60.txt` and exercise retrace, event, trigger and speed behaviour across mode changes. They also exercise queue saturation, marker errors and recovery. The Mesa interpolation test checks pixel positions and final blits in all ten scale and frame mode combinations, including duplicate presentations, queue wraparound and recovery from a simulated backlog. Separate process launches check first use, recovery from damaged source, startup compilation, binary reuse and the synchronous option. The warm-up test checks scratch draws and binding restoration. Synthetic clock tests cover pacing, stalls, queue pressure and gaps across reporting intervals. Additional tests exercise the original texture transfer and legacy blit under queue pressure, a presentation between passes, timestamp extension failure and resumption, reuse of draw matching storage, and uneven intervals with a normal average rate. The optional `--bench` argument to a release build of `tests/draw_index.cpp` measures the seven lookup tables on synthetic draw sets. These tests do not benchmark device performance.
 
 The colour tests compare the high-precision path with an independent integer reference across 1,572,864 RGB samples. They cover both GX shader generators, signed input, positive overflow and alpha. The pixel-history tests include a clear followed by a post pass, non-default GL state and over 4,096 draw events. The renderer tests check 1,024 pixels after four buffer passes. To test range mapping, rerun the host ES test with Mesa’s `MESA_EXTENSION_OVERRIDE=-GL_EXT_buffer_storage` and `TLS_EXPECT_COHERENT=0`. The separate streaming test uses a GNU-compatible linker to simulate failures at allocation, mapping and unmapping. It also checks the real runtime buffer sizes.
 
