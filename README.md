@@ -10,7 +10,7 @@ Run *The Last Story* natively on an Android phone or handheld. The app compiles 
 
 **You need your own US Wii copy of the game.** Neither the APK nor the source ZIP includes the game, its assets or a precompiled translation of its executable.
 
-**New in 0.45 · Japanese voices (experimental)** — English remains the default. Import your own UNDUB v1.2 patch under **Settings → Japanese voices**. You can switch languages without recompiling. [Patch setup and supported folders](android/undub/README.md)
+**New in 0.45** · [Japanese voices (UNDUB)](#japanese-voices-undub) are available as an experimental option. English remains the default.
 
 **[Download the signed APK (0.45 · ARM64)](https://github.com/JS-linger/last_story_android_port/releases/download/v0.45/The-Last-Story-Native-0.45-arm64-v8a.apk)** · [Release notes and checksum](https://github.com/JS-linger/last_story_android_port/releases/tag/v0.45)
 
@@ -46,7 +46,7 @@ The **1080p+ / 60** preset selects Smooth 60. **Use regular Play to keep your pr
 
 ## Getting started
 
-**Updating from regular 0.44?** Back up your saves and install the 0.45 APK signed with the same release key over your existing app. Keep your app data intact. The launcher can usually reuse your game and relink its cached ARM64 code. Wait for **Play**. [Update and migration guide](android/device/README.md#installation)
+**Updating from 0.44?** Install 0.45 over **The Last Story Native** without uninstalling or clearing app data. Your existing saves and settings carry over automatically. No manual backup or restore is required. Open the launcher and wait for **Play**. With a valid [ARM64 cache](android/device/README.md#arm64-cache), you can skip the full compile.
 
 ### First installation
 
@@ -67,7 +67,19 @@ WiiKit translates the game’s PowerPC code to C++. The bundled Clang 21 compile
 
 The app reuses the compiled library on later launches. Compatible updates can relink cached objects. A change to the compiler or game inputs can require a full rebuild.
 
-**Coming from 0.43 or earlier, or the separate 0.44 Undub Preview?** These apps have their own storage. A fresh installation of The Last Story Native needs its own import and full compile. [Transfer your saves](android/SAVES.md) and check your progress before removing the old app.
+**Coming from the separate Undub Preview or 0.43 and earlier?** These are separate apps. If you only have one of them, import and compile the game once in 0.45, then [transfer your saves](android/SAVES.md). Keep the old app until you’ve checked your progress.
+
+## Japanese voices (UNDUB)
+
+Play with Japanese voices and English subtitles. The patch also changes some character names. Both languages use the same regular saves.
+
+1. Once **Play** is available, open **Settings → Japanese voices · Experimental → Choose folder**.
+2. Select your unpacked **UNDUB v1.2** folder containing `data`, or the complete `undub` folder from PC SETUP. Allow about **2.5 GB** of extra internal storage.
+3. When the import finishes, tap **Play**. Switch languages under **Settings → Japanese voices** before your next session. No recompilation is needed.
+
+You supply the patch separately. [Patch setup and supported folders](android/undub/README.md)
+
+Thanks to the creators of *The Last Story UNDUB v1.2* for the original Wii patch. **Vibe Slop Studios** and contributors added the [SETUP installer](https://github.com/thebradshaw/laststory-native/blob/6d0d6e52b1106e3023b72117ee125711361c5a50/setup/work.cpp#L301-L359) and [file overlay](https://github.com/thebradshaw/laststory-native/blob/6d0d6e52b1106e3023b72117ee125711361c5a50/docs/60fps.md#build-55-the-undub-patch-and-the-battle-start-label) to the PC port. **JS-linger** adapted that work for Android so you can install the patch directly on your device.
 
 ## Device testing
 

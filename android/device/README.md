@@ -2,7 +2,7 @@
 
 ## Installation
 
-**Updating from regular 0.44** — Back up your saves in **Manage saves**. Install the signed 0.45 APK over 0.44 without uninstalling or clearing app data. Both builds use `org.laststory.nativeport.wiikit.portable`. Version 0.45 advances the version code from 46 to 47 and requires the same signing certificate for an update.
+**Updating from regular 0.44** — Save in the game, exit to the launcher and install the signed 0.45 APK over the existing app. Keep app data intact. Both releases use the same app ID (`org.laststory.nativeport.wiikit.portable`), signing certificate and save directory. Saves and settings carry over automatically. A manual backup is optional.
 
 Open the launcher and wait for **Play**. It checks your existing game and links the new runtime with your [cached ARM64 code](#arm64-cache). Leave at least 512 MiB free for the compiler check. An intact cache avoids a full compile. If the cache is missing or fails verification, the launcher can rebuild from the installed game. **Recompile on device** forces a full build, so skip it for a normal update.
 

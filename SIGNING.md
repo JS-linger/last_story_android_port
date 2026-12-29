@@ -114,7 +114,7 @@ Alternatively, on Linux use the same helper with `python3 android/device/sign_re
 
 ## Test and publish
 
-1. In the regular 0.44 app, use **Manage saves** to make a backup. Install the signed update over it. Keep the app installed and leave its data intact.
+1. Save in regular **Play** on 0.44, exit to the launcher and install the signed update over the app. Keep its data intact. An external backup is optional. Check that the existing save loads without restoring a backup.
 2. Wait for **Play** and look for **Updated using cached ARM64 code. No recompilation needed.** A missing or invalid cache can trigger a rebuild. Verify your existing save, settings and English audio. Restart and check that the launcher reuses the compiled library.
 3. Follow the [experimental Japanese voices guide](android/undub/README.md). Check dialogue, subtitles, movie audio and language switching. No game or voice patch is bundled.
 4. Publish the signed APK, signed APK checksum and matching `LastStory-Android-0.45-Source.zip` together as a pre-release. Keep the combined signing kit, unsigned APK, private keys, game data and saves out of the release. See [distribution notes](DISTRIBUTION.md).
