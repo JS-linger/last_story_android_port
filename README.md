@@ -4,6 +4,8 @@
 
 **Unofficial Android preview · 0.44 · ARM64**
 
+**Work in progress.** Expect bugs and unfinished features.
+
 Modified for Android on 29 December 2026 from [thebradshaw/laststory-native](https://github.com/thebradshaw/laststory-native). Distributed under [GNU GPL v3](LICENSE).
 
 Run *The Last Story* natively on an Android phone or handheld. Install the APK, select your US Wii RVZ and let the app compile the game on the device. Setup and play work offline without a PC.
