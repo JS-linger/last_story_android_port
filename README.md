@@ -50,7 +50,7 @@ Across the earlier Android previews, the first hour was playtested at the **1080
 
 At 3× the renderer draws a 1920 × 1344 image, then fits it to a 16:9 viewport. That gives 1920 × 1080 on a 1080p display. Output size follows Android’s display settings.
 
-The new 0.44 installer still needs a physical-device test. Full-game completion and a sustained 60 FPS lock remain unverified. Fast-forwarding cutscenes, returning to gameplay and encountering new shaders can still cause brief dips. The app caches shaders and prepares known ones before play.
+The 0.44 installer has been tested on a physical Android device. Full-game completion and a sustained 60 FPS lock remain unverified. Fast-forwarding cutscenes, returning to gameplay and encountering new shaders can still cause brief dips. The app caches shaders and prepares known ones before play.
 
 ## Controls and saves
 
