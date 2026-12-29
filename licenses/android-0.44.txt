@@ -1,0 +1,18 @@
+The Last Story Native for Android • source preview 0.44
+Modified for Android on 29 December 2026. The Android port and upstream
+laststory-native code are distributed under GNU GPL version 3. See LICENSE.
+Based on thebradshaw/laststory-native 6d0d6e52b1106e3023b72117ee125711361c5a50
+by Vibe Slop Studios and contributors. WiiKit and pc-thelaststory by
+Samuele Voltan retain their separate MIT notices.
+
+This distribution includes changes to the renderer, game timing, launcher,
+controls, import and save support, sound and on-device compilation. It comes
+without warranty. The game is sold separately. No retail game is included.
+
+For the corresponding source and build instructions obtain the matching
+LastStory-Android-0.44-Source.zip next to the installer from its distributor.
+The source kit contains the Android runtime and compiler integration,
+third-party notices and the unmodified GNU libiconv source with its build
+instructions. Users may rebuild and replace that library under the LGPL.
+The notices below also apply to the bundled development tools. See the
+separate RVZ notices in the same export.
