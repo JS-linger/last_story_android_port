@@ -11,6 +11,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 VERSION, CODE = "0.44", 46
 PACKAGE = "org.laststory.nativeport.wiikit.portable"
+PREVIEW_PACKAGE = "org.laststory.nativeport.undub.portable"
+LABEL, PREVIEW_LABEL = "The Last Story Native", "The Last Story Undub"
 BASENAME = f"The-Last-Story-Native-{VERSION}-arm64-v8a"
 OUTPUT = ROOT / "build/android/device"
 UNSIGNED = OUTPUT / (BASENAME + "-unsigned.apk")
@@ -77,7 +79,7 @@ def check_elf(data, name):
     require(loads, "Missing load segments " + name)
 
 
-def verify(apk, *, signed=False):
+def verify(apk, *, signed=False, undub_preview=False):
     """Reject other variants, unknown payloads, or accidental private build inputs."""
     with zipfile.ZipFile(apk) as z:
         entries = set(z.namelist())
@@ -94,7 +96,10 @@ def verify(apk, *, signed=False):
                      b"CPython", b"Clang", b"LLD", b"libxml2", b"Android NDK r28c"):
             require(text in notices, f"Missing licence or attribution {text}")
         codec = z.read("assets/rvz-licenses.txt")
-        require(all(t in codec for t in (b"Zstandard", b"bzip2", b"7-Zip")), "Missing decoder notices")
+        require(all(t in codec for t in (b"Zstandard", b"bzip2", b"7-Zip", b"xdelta3", b"XZ Embedded")),
+                "Missing decoder notices")
+        require(b"Java_org_laststory_nativeport_UndubDelta_decode" in z.read(LIB + "librvzimport.so"),
+                "Missing undub decoder")
         dex = z.read("classes.dex")
         for text in (b"wiikit-runtime.id", b"wiikit-objects-v1", b"nativePlayPaused", b"showPauseMenu",
                      b"assets/wiikit/", b"wiikit-build", b"AndroidKeyStore"):
@@ -104,8 +109,9 @@ def verify(apk, *, signed=False):
                 z.read(WIIT + "ld/entry.cpp.o"), "Missing pause bridge")
         require(len(RUNTIME) == 32 and len(HEADERS) == 309, "Check the runtime and header manifests")
     info = subprocess.check_output([tool("aapt2"), "dump", "badging", apk], encoding="utf-8")
-    for expected in [f"package: name='{PACKAGE}' versionCode='{CODE}' versionName='{VERSION}'",
-                     "application-label:'The Last Story Native'", "native-code: 'arm64-v8a'",
+    package, label = (PREVIEW_PACKAGE, PREVIEW_LABEL) if undub_preview else (PACKAGE, LABEL)
+    for expected in [f"package: name='{package}' versionCode='{CODE}' versionName='{VERSION}'",
+                     f"application-label:'{label}'", "native-code: 'arm64-v8a'",
                      "launchable-activity: name='org.laststory.nativeport.ImportActivity'",
                      "minSdkVersion:'28'", "targetSdkVersion:'36'", "uses-gl-es: '0x30002'"]:
         require(expected in info, "Unexpected manifest. Expected " + expected)

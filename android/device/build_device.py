@@ -11,6 +11,7 @@ import tempfile
 import zipfile
 
 from edition import (HERE, ROOT, VERSION, PACKAGE, OUTPUT, UNSIGNED, WIIT, LIB, DATA,
+                     PREVIEW_PACKAGE, PREVIEW_LABEL, LABEL,
                      SCRIPTS, RUNTIME, NDK, HEADERS, tool, sdk_tools, require, sha, verify)
 from native_build import native, ANDROID, BUILD, STAGE
 from build import call
@@ -96,16 +97,17 @@ def java_launcher(work, sdl, jar, payload):
     call(tool("d8"), "--min-api", "28", "--lib", jar, "--output", work, work / "launcher.jar")
 
 
-def archive(work, payload, jar):
+def archive(work, payload, jar, undub_preview):
+    package, label = (PREVIEW_PACKAGE, PREVIEW_LABEL) if undub_preview else (PACKAGE, LABEL)
     manifest = (ANDROID / "PortableManifest.xml").read_text()
-    manifest = manifest.replace('android:label="TLS Portable"', 'android:label="The Last Story Native"')
+    manifest = manifest.replace('android:label="TLS Portable"', f'android:label="{label}"')
     manifest = manifest.replace('glEsVersion="0x00030002" android:required="false"',
                                 'glEsVersion="0x00030002" android:required="true"')
     require('android:extractNativeLibs="true"' in manifest, "Installed compiler must be extracted")
     xml = work / "AndroidManifest.xml"
     xml.write_text(manifest)
     call(tool("aapt2"), "compile", "--dir", ANDROID / "res", "-o", work / "resources.zip")
-    call(tool("aapt2"), "link", "-I", jar, "--manifest", xml, "--rename-manifest-package", PACKAGE,
+    call(tool("aapt2"), "link", "-I", jar, "--manifest", xml, "--rename-manifest-package", package,
          "-o", work / "base.apk", work / "resources.zip")
     actual = {p.relative_to(payload).as_posix() for p in payload.rglob("*") if p.is_file()}
     require(actual == DATA, f"Payload mismatch {sorted(actual ^ DATA)}")
@@ -118,14 +120,17 @@ def archive(work, payload, jar):
             apk.writestr(info, src.read_bytes(), zipfile.ZIP_DEFLATED, compresslevel=6)
     result = work / "unsigned.apk"
     call(tool("zipalign"), "-f", "-P", "16", "4", work / "base.apk", result)
-    verify(result)
-    result.replace(UNSIGNED)
+    verify(result, undub_preview=undub_preview)
+    destination = OUTPUT / "Last-Story-Undub-Preview-unsigned.apk" if undub_preview else UNSIGNED
+    return result.replace(destination)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=BUILD / "device-downloads", help="Verified toolchain downloads")
     parser.add_argument("--offline", action="store_true", help="Require cached packages and SDL/RVZ source archives")
+    parser.add_argument("--undub-preview", action="store_true",
+                        help="Install separately from the public app for Japanese voice testing")
     parser.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 2))
     args = parser.parse_args()
     if args.jobs < 1:
@@ -157,8 +162,8 @@ def main():
         build, sdl = native(ndk, args.jobs)
         runtime(payload, build, ndk, sdl)
         java_launcher(work, sdl, jar, payload)
-        archive(work, payload, jar)
-    print(f"Verified unsigned {VERSION} · {sha(UNSIGNED)}  {UNSIGNED}")
+        installer = archive(work, payload, jar, args.undub_preview)
+    print(f"Verified unsigned {VERSION} · {sha(installer)}  {installer}")
 
 
 if __name__ == "__main__":

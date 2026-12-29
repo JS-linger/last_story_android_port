@@ -48,7 +48,24 @@ def prepare(root: Path):
             source.extractall(dest, members=files, filter="data")
         stamp.write_text(expected)
 
+    # The undub installer also uses librvzimport. The archive contains
+    # unmodified decoder sources and licences only. See undub/README.md.
+    undub = dest / "undub"
+    archive = Path(__file__).parent / "undub/decoders.tar.xz"
+    digest = "a1237c4521ec05d7872c70cefb20e450e1ce296205d21057cbcd2f8168738174"
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != digest:
+        raise SystemExit("Unexpected undub decoder archive")
+    stamp = undub / "sources.sha256"
+    if not stamp.is_file() or stamp.read_text() != digest:
+        with tarfile.open(archive) as source:
+            source.extractall(undub, filter="data")
+        stamp.write_text(digest)
+
     notices = [
+        "xdelta3, Copyright 2016 Joshua MacDonald",
+        (undub / "xd3/LICENSE").read_text(encoding="utf-8"),
+        "XZ Embedded",
+        (undub / "xz/COPYING").read_text(encoding="utf-8"),
         (dest / "zstd-1.5.7/LICENSE").read_text(encoding="utf-8"),
         (dest / "bzip2-1.0.8/LICENSE").read_text(encoding="utf-8"),
         "LZMA and LZMA2 decoder files from 7-Zip 25.01 by Igor Pavlov, public domain.\n",

@@ -30,6 +30,7 @@ import org.libsdl.app.SDLSurface;
 // SDL owns the surface and gamepad. Keep the report readable even if EGL fails.
 public final class MainActivity extends SDLActivity {
     static final String AUDIO_MODE = "audioMode";
+    static final String UNDUB = "undub";
     private SaveArchive saveLock;
     private String gameLibrary;
 
@@ -45,6 +46,19 @@ public final class MainActivity extends SDLActivity {
                 saveLock = new SaveArchive(getFilesDir());
             } catch (java.io.IOException error) {
                 throw new IllegalStateException("Save storage unavailable. Finish any save transfer and retry.", error);
+            }
+        }
+        // WiiKit reads this when it opens the disc. Only the private game
+        // process gets the overlay, never the importer or the compiler.
+        if (getPackageName().endsWith(".portable")) {
+            File root = new File(getFilesDir(), "undub");
+            boolean use = saveLock != null && getIntent().getBooleanExtra(UNDUB, false)
+                    && new File(root, "ready.txt").isFile() && !new File(root, "disabled").exists();
+            try {
+                if (use) android.system.Os.setenv("WIIKIT_OVERLAY", root.getAbsolutePath(), true);
+                else android.system.Os.unsetenv("WIIKIT_OVERLAY");
+            } catch (android.system.ErrnoException e) {
+                throw new IllegalStateException("Could not select the game audio.", e);
             }
         }
         if (!BuildVariant.DEVICE || isDiagnostic()) {

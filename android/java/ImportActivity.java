@@ -41,7 +41,7 @@ public final class ImportActivity extends Activity {
     static final String VERSION = "0.44";
     private static final int PICK_FOLDER = 61, PICK_RVZ = 62, EXPORT_BUILD = 63,
             EXPORT_TIMINGS = 64, EXPORT_SCENES = 65, BACKUP_SAVES = 66, RESTORE_SAVES = 67,
-            PLAY_SESSION = 68, EXPORT_NOTICES = 69;
+            PLAY_SESSION = 68, EXPORT_NOTICES = 69, PICK_UNDUB = 70;
     private static final int INK = 0xff0c1822, PAPER = 0xfffff4d9, SOFT = 0xffaac2cd;
     private static final int MINT = 0xff97ebe0, GOLD = 0xffe6c682;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -59,7 +59,7 @@ public final class ImportActivity extends Activity {
     private TextView edition, stage, description, note;
     private ProgressBar progress;
     private Button play, settings, saves, benchmark, rvz, folder, retry, copyLog, controls, graphics,
-            audio, files, advanced, performance, lastPerformance;
+            audio, voices, files, advanced, performance, lastPerformance;
     private int touchMode;
     private long traceSession;
     private boolean picking, active, launching, readingReport;
@@ -168,6 +168,7 @@ public final class ImportActivity extends Activity {
             if (s.percent >= 0) progress.setProgress(s.percent);
             settings.setVisibility(s.busy ? View.GONE : View.VISIBLE);
             saves.setVisibility(s.ready ? View.VISIBLE : View.GONE);
+            voices.setVisibility(s.ready ? View.VISIBLE : View.GONE);
             files.setVisibility(s.ready || (BuildVariant.DEVICE && retrying) ? View.VISIBLE : View.GONE);
             files.setText(retrying ? "Recompile on device" : "Game files");
             benchmark.setVisibility(BuildVariant.STATIC && s.ready ? View.VISIBLE : View.GONE);
@@ -195,8 +196,11 @@ public final class ImportActivity extends Activity {
         // A pause-menu edit can change this summary without changing the installation.
         if (s.ready) {
             GraphicsOptions g = GraphicsSettings.read(this);
+            boolean japanese = task.useUndub();
+            voices.setText(!task.hasUndub() ? "Japanese voices" : japanese
+                    ? "Japanese voices  ·  On" : "Japanese voices  ·  Off");
             String summary = GraphicsOptions.SCALE[g.scale] + (g.smooth ? "  ·  Smooth 60" : "  ·  Original 30")
-                    + "  ·  Touch " + ControlsActivity.MODES[touchMode];
+                    + "  ·  Touch " + ControlsActivity.MODES[touchMode] + (japanese ? "  ·  Japanese voices" : "");
             if (s.message == null) description.setText(summary);
             note.setText(s.message == null ? "Pause with Android Back or press both sticks in together." : summary);
         }
@@ -358,6 +362,7 @@ public final class ImportActivity extends Activity {
     private void selectSource(boolean image) {
         if (picking || launching) return;
         GameImport.Status status = task.status();
+        int request = image ? PICK_RVZ : PICK_FOLDER;
         if (status.importing) {
             String cancel = status.compiling ? "Cancel compilation" : "Cancel import";
             String detail = status.stage == GameImport.Stage.INITIAL || status.stage == GameImport.Stage.REPAIRING
@@ -374,9 +379,9 @@ public final class ImportActivity extends Activity {
                     .setMessage("Both copies must fit during import. Your saves will stay in place.")
                     .setNegativeButton("Back", null)
                     .setPositiveButton(image ? "Choose RVZ" : "Choose folder",
-                            (dialog, which) -> openPicker(image)));
+                            (dialog, which) -> openPicker(request)));
         } else if (!task.status().busy) {
-            openPicker(image);
+            openPicker(request);
         }
     }
 
@@ -429,16 +434,15 @@ public final class ImportActivity extends Activity {
         }
     }
 
-    private void openPicker(boolean image) {
+    private void openPicker(int request) {
         picking = true;
         try {
             // RVZ has no universal Android MIME type. Native code checks
             // the actual container header before writing game content.
-            Intent intent = image
+            Intent intent = request == PICK_RVZ
                     ? new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                     : new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-            startActivityForResult(intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                    image ? PICK_RVZ : PICK_FOLDER);
+            startActivityForResult(intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), request);
         } catch (ActivityNotFoundException | SecurityException e) {
             picking = false;
             toast("Enable Android’s system file picker and try again.");
@@ -482,11 +486,13 @@ public final class ImportActivity extends Activity {
             return;
         }
         boolean trace = request == EXPORT_TIMINGS || request == EXPORT_SCENES;
-        if (request != PICK_FOLDER && request != PICK_RVZ && request != EXPORT_BUILD && !trace) return;
+        if (request != PICK_FOLDER && request != PICK_RVZ && request != PICK_UNDUB
+                && request != EXPORT_BUILD && !trace) return;
         picking = false;
         if (result == RESULT_OK && data != null && data.getData() != null) {
             if (trace) task.exportTrace(data.getData(), VERSION, traceSession, request == EXPORT_SCENES);
             else if (request == EXPORT_BUILD) task.exportInputs(data.getData());
+            else if (request == PICK_UNDUB) task.importUndub(data.getData());
             else task.start(data.getData(), request == PICK_RVZ);
             refresh();
         }
@@ -526,13 +532,15 @@ public final class ImportActivity extends Activity {
             int graphicsBits = native60 == null ? GraphicsSettings.read(this).encode()
                     : (native60.encode() & ~8) | 1024;
             if (capture != 0) graphicsBits |= 8;
+            boolean regularPlay = !probe && native60 == null && capture == 0;
             Intent game = new Intent(this, MainActivity.class).putExtra("probe", probe)
+                    .putExtra(MainActivity.UNDUB, regularPlay && task.useUndub())
                     .putExtra("performance", native60 == null ? perf : perf | 4)
                     .putExtra(MainActivity.AUDIO_MODE, savedAudioMode(this))
                     .putExtra("graphics", graphicsBits);
             TouchOverlay.configure(this, game);
-            if (probe || native60 != null || capture != 0) startActivity(game);
-            else startActivityForResult(game, PLAY_SESSION);
+            if (regularPlay) startActivityForResult(game, PLAY_SESSION);
+            else startActivity(game);
             return true;
         } catch (IOException | ActivityNotFoundException | SecurityException error) {
             launching = false;
@@ -582,6 +590,39 @@ public final class ImportActivity extends Activity {
                     if (mode >= 0 && mode < choices.length)
                         getSharedPreferences("runtime", MODE_PRIVATE).edit().putInt(MainActivity.AUDIO_MODE, mode).apply();
                 }));
+    }
+
+    private void voiceSettings() {
+        GameImport.Status status = task.status();
+        if (picking || launching || readingReport || status.busy || !status.ready) return;
+        if (!task.hasUndub()) {
+            chooseVoices(false);
+            return;
+        }
+        boolean japanese = task.useUndub();
+        menu("Japanese voices", new String[]{japanese ? "Switch to English" : "Switch to Japanese",
+                        "Replace patch…", "Remove patch…"},
+                new Runnable[]{() -> { task.setUndub(!japanese); refresh(); },
+                        () -> chooseVoices(true), this::removeVoices});
+    }
+
+    private void chooseVoices(boolean replace) {
+        showAlert(new AlertDialog.Builder(this)
+                .setTitle(replace ? "Replace Japanese voices?" : "Add Japanese voices?")
+                .setMessage("Choose the folder with the unpacked UNDUB v1.2 patch or the undub folder prepared by PC SETUP. "
+                        + "Allow about 2.5 GB of free internal storage.\n\n"
+                        + (replace ? "Your current patch stays in place until the new import succeeds. " : "")
+                        + "Regular Play will use Japanese voices and the patch’s text changes. Switch back to English here.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Choose folder", (dialog, which) -> openPicker(PICK_UNDUB)));
+    }
+
+    private void removeVoices() {
+        showAlert(new AlertDialog.Builder(this).setTitle("Remove Japanese voices?")
+                .setMessage("This removes the app’s copy of the patch and restores English. "
+                        + "Your original files, game and saves stay in place.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (dialog, which) -> { task.removeUndub(); refresh(); }));
     }
 
     // Keep the implicit pre-0.23 settings on upgrades even for players who
@@ -943,6 +984,7 @@ public final class ImportActivity extends Activity {
         button(home, "Help & about", false, this::help);
         graphics = button(options, "Graphics", false, this::graphicsSettings);
         if (BuildVariant.DEVICE) audio = button(options, "Audio", false, this::audioSettings);
+        voices = button(options, "Japanese voices", false, this::voiceSettings);
         controls = button(options, "Touch controls", false, () -> {
             if (!task.status().busy) startActivity(new Intent(this, ControlsActivity.class));
         });

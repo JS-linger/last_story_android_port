@@ -4,6 +4,8 @@
 
 This source kit adapts [thebradshaw/laststory-native](https://github.com/thebradshaw/laststory-native/tree/6d0d6e52b1106e3023b72117ee125711361c5a50) by Vibe Slop Studios and contributors. Changes include the launcher, file import, on-device compilation, OpenGL ES renderer, presentation timing, interpolation, controls, save transfer, benchmarks and audio output. This is an unofficial, independent project.
 
+The 30 December 2026 development branch adds an optional Japanese voice importer and language selection. The player supplies the patch separately.
+
 ## Code and notices
 
 | Component | Terms and location |
@@ -12,6 +14,7 @@ This source kit adapts [thebradshaw/laststory-native](https://github.com/thebrad
 | Samuele Voltan’s pc-thelaststory and WiiKit | Original [game layer](licenses/pc-thelaststory-MIT.txt) and [WiiKit](licenses/wiikit-MIT.txt) MIT notices |
 | FidelityFX Super Resolution | [AMD MIT notice](licenses/fidelityfx-fsr-MIT.txt) |
 | SDL 3.2.24 and RVZ decoding | SDL's zlib licence from its source archive. Zstandard under BSD terms, bzip2 under its licence and public-domain LZMA decoders. See [RVZ notices](licenses/rvz-codecs.txt) and the four source archives in build/. |
+| UNDUB patch decoder | xdelta3 under Apache 2.0 and XZ Embedded under 0BSD. See [decoder sources and notices](android/undub/README.md#offline-decoder-sources). |
 | Android toolchain | The installer includes the relevant NDK distribution notices from r28c. Android SDK and NDK installations remain separate build prerequisites. |
 | LLVM, Clang, LLD, libc++, CPython, libxml2, libffi, zlib and Zstandard | See [package origins and modifications](android/device/toolchain/NOTICE.txt), [pinned inputs](android/device/toolchain/lock.json) and [compiler dependency instructions](android/device/toolchain/README.md). The builder merges third-party notices with the app notices. |
 | GNU libiconv 1.19.1 | Dynamically linked under [LGPL 2.1 or later](android/device/toolchain/licenses/libiconv-LGPL-2.1.txt). The matching [source archive](android/device/toolchain/vendor/libiconv-1.19.1.tar.gz) and [replacement instructions](android/device/toolchain/README.md#gnu-libiconv-source-and-replacement) are included. No iconv command-line program is distributed. |

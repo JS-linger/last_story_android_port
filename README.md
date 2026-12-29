@@ -10,6 +10,8 @@ Run *The Last Story* natively on an Android phone or handheld. The app compiles 
 
 **You need your own US Wii copy of the game.** Neither the APK nor the source ZIP includes the game, its assets or a precompiled translation of its executable.
 
+**Japanese voices (test branch)** — Import an unpacked UNDUB v1.2 patch or a prepared PC folder under **Settings → Japanese voices**. [Installation and test build](android/undub/README.md). The public 0.44 download below does not include this feature.
+
 **[Download the signed APK (0.44 · ARM64)](https://github.com/JS-linger/last_story_android_port/releases/download/v0.44/The-Last-Story-Native-0.44-arm64-v8a.apk)** · [Release notes and checksum](https://github.com/JS-linger/last_story_android_port/releases/tag/v0.44)
 
 [Smooth 60](#smooth-60) · [Getting started](#getting-started) · [Device testing](#device-testing) · [Controls and saves](#controls-and-saves) · [Developer guide](#developer-guide)

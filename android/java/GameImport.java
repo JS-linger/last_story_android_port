@@ -70,6 +70,7 @@ final class GameImport {
     private final ContentResolver resolver;
     private static final long WORK_SPACE = BuildVariant.DEVICE ? WiiKitCompiler.RESERVE : 32L << 20;
     private final File filesDir, game, staging, previous, apk, bin;
+    private final UndubFiles undub;
     private final byte[] buffer = new byte[512 * 1024];
     private volatile boolean cancelled;
     private volatile Status status;
@@ -81,6 +82,7 @@ final class GameImport {
         apk = new File(app.getApplicationInfo().sourceDir);
         bin = new File(app.getApplicationInfo().nativeLibraryDir);
         game = new File(filesDir, "game");
+        undub = new UndubFiles(filesDir);
         File work = new File(app.getFilesDir(), "game-import");
         staging = new File(work, "next");
         previous = new File(work, "previous");
@@ -113,6 +115,10 @@ final class GameImport {
         worker.execute(() -> {
             ready = retry = false;
             String message = null;
+            // Optional content cannot prevent the US game from launching.
+            boolean voiceRecoveryFailed = false;
+            try { undub.recover(); }
+            catch (IOException ignored) { voiceRecoveryFailed = true; }
             try {
                 recover();
                 if (game.exists()) {
@@ -134,6 +140,7 @@ final class GameImport {
                         retry = false;
                     }
                     ready = true;
+                    if (voiceRecoveryFailed) message = "Could not recover Japanese voices. Check storage and retry.";
                 }
             } catch (Exception e) {
                 message = problem(e);
@@ -284,6 +291,82 @@ final class GameImport {
                 return "Earlier saves restored.";
             }
         });
+    }
+
+    boolean hasUndub() { return undub.installed(); }
+    boolean useUndub() { return undub.enabled(); }
+
+    void setUndub(boolean enabled) {
+        transfer("Changing voices…", "Could not change voices. Check storage and retry.", () -> {
+            undub.setEnabled(enabled);
+            return (enabled ? "Japanese" : "English") + " voices selected for regular Play.";
+        });
+    }
+
+    void removeUndub() {
+        transfer("Removing Japanese voices…", "Could not remove Japanese voices. Check storage and retry.", () -> {
+            // The runtime opens disc files on demand, including after a pause.
+            try (SaveArchive lock = new SaveArchive(filesDir)) { undub.remove(); }
+            return "Japanese voices removed. Regular Play will use English.";
+        });
+    }
+
+    synchronized void importUndub(Uri tree) {
+        if (status.busy && !status.checkingInstall()) return;
+        cancelled = false;
+        progress("Checking Japanese voice files…", -1);
+        worker.execute(() -> {
+            String message;
+            try (SaveArchive lock = new SaveArchive(filesDir)) {
+                if (!ready) throw new IOException("Import your US game before adding Japanese voices.");
+                if (tree == null || !ContentResolver.SCHEME_CONTENT.equals(tree.getScheme())
+                        || !DocumentsContract.isTreeUri(tree))
+                    throw new IOException("Select an extracted UNDUB folder.");
+                undub.install(new VoiceTree(tree), DocumentsContract.getTreeDocumentId(tree),
+                        new UndubFiles.Progress() {
+                            @Override public void update(String text, int percent) { progress(text, percent); }
+                            @Override public void check() throws IOException { checkCancelled(); }
+                        });
+                message = "Japanese voices installed and enabled for regular Play.";
+            } catch (LinkageError error) {
+                message = "Could not start the patch reader. Try a prepared PC undub folder.";
+            } catch (IOException e) {
+                message = problem(e);
+            } catch (RuntimeException e) {
+                message = "Cannot read the selected voice folder. Choose a local folder and retry.";
+            }
+            finish(message);
+        });
+    }
+
+    // Only read through the picker's temporary grant. The game process
+    // never needs the URI or access to shared storage.
+    private final class VoiceTree implements UndubFiles.Tree {
+        private final Uri tree;
+        VoiceTree(Uri tree) { this.tree = tree; }
+
+        @Override public List<UndubFiles.Entry> list(String id) throws IOException {
+            List<UndubFiles.Entry> entries = new ArrayList<>();
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
+            try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null)) {
+                if (cursor == null) throw new IOException("Cannot list the selected voice folder.");
+                while (cursor.moveToNext()) {
+                    checkCancelled();
+                    if (entries.size() >= UndubFiles.MAX_ENTRIES)
+                        throw new IOException("Too many files in the selected voice folder.");
+                    entries.add(new UndubFiles.Entry(cursor.getString(0), cursor.getString(1),
+                            Document.MIME_TYPE_DIR.equals(cursor.getString(2)),
+                            cursor.isNull(3) ? -1 : cursor.getLong(3)));
+                }
+                if (cursor.getExtras().getBoolean(DocumentsContract.EXTRA_LOADING))
+                    throw new IOException("The folder is still loading. Wait for it to finish and retry.");
+            }
+            return entries;
+        }
+
+        @Override public InputStream open(String id) throws IOException {
+            return resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id));
+        }
     }
 
     private synchronized void transfer(String label, String failure, FileTask operation) {
