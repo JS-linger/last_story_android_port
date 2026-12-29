@@ -43,7 +43,7 @@ public final class PerformanceReportTest {
     }
 
     private static void checkAudio() throws Exception {
-        String version = HEADER.replace("0.6", "0.44");
+        String version = HEADER.replace("0.6", "0.45");
         String balanced = "audio: output Balanced AAudio 48000 Hz 768 frames\n";
         String original = "audio: output Original AAudio 44100 Hz 256 frames\n";
         String compat = "audio: output Compatibility openslES 48000 Hz 1024 frames\n";
@@ -51,7 +51,7 @@ public final class PerformanceReportTest {
         String last = "audio: health queue 82 ms underruns 2 dropped 37\n";
         String disconnect = "ERROR: aaudio: Audio device triggered error -899 (AAUDIO_ERROR_DISCONNECTED)\n";
         String shortLog = version + balanced + start + READY + STAGES;
-        check(read(shortLog), "TLS 0.44", "Draw stages sampled 1 in 8",
+        check(read(shortLog), "TLS 0.45", "Draw stages sampled 1 in 8",
                 "Audio · Balanced · AAudio · 48000 Hz · 768 frames",
                 "Audio queue · 101 ms · Underruns 0 · Dropped blocks 0");
         if (!PerformanceReport.logExcerpt(log).equals(shortLog)) throw new AssertionError("Short audio log changed");

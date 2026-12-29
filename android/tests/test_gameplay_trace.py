@@ -77,7 +77,7 @@ class TraceTests(unittest.TestCase):
             with ZipFile(src, "w", ZIP_DEFLATED) as z:
                 z.writestr("frames.bin", capture({3: {"gameFrame": 110}}, version=2))
                 z.writestr("motion.bin", data)
-                z.writestr("metadata.txt", "version=0.44\n")
+                z.writestr("metadata.txt", "version=0.45\n")
             report = trace.analyze(src, out)
         for part in ("1 flagged", "2 repaired", "Shared joint repairs 1", "Rigid draws 1"):
             self.assertIn(part, report)
@@ -89,7 +89,7 @@ class TraceTests(unittest.TestCase):
             with ZipFile(src, "w", ZIP_DEFLATED) as z:
                 z.writestr("frames.bin", capture({3: {"gameFrame": 110}, 4: {"gameFrame": 110}}, version=2))
                 z.writestr("motion.bin", data)
-                z.writestr("metadata.txt", "version=0.44\n")
+                z.writestr("metadata.txt", "version=0.45\n")
                 z.writestr("scenes.bin", scenes())
             report = trace.analyze(src, out)
             self.assertEqual((out / "motion.bin").read_bytes(), data)
@@ -180,9 +180,9 @@ class TraceTests(unittest.TestCase):
             with ZipFile(src, "w", ZIP_DEFLATED) as z:
                 z.writestr("frames.bin", raw)
                 z.writestr("scenes.bin", scenes())
-                z.writestr("metadata.txt", "version=0.44\n")
+                z.writestr("metadata.txt", "version=0.45\n")
             report = trace.analyze(src, out)
-            self.assertIn("TLS 0.44", report)
+            self.assertIn("TLS 0.45", report)
             self.assertFalse((out / "motion.bin").exists())
             self.assertFalse((out / "motion.csv").exists())
             self.assertIn("Timing capture stopped to preserve", report)

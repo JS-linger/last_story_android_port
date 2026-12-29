@@ -1,12 +1,14 @@
-# Japanese voices on Android
+# Japanese voices on Android · Experimental
 
-This is a development feature based on the PC port’s [UNDUB v1.2 installer](https://github.com/thebradshaw/laststory-native/blob/6d0d6e52b1106e3023b72117ee125711361c5a50/setup/work.cpp#L301-L359). The public 0.44 APK predates it. The game, the patch and the Japanese voice files are all supplied by the player.
+Version 0.45 adds optional Japanese voices based on the PC port’s [UNDUB v1.2 installer](https://github.com/thebradshaw/laststory-native/blob/6d0d6e52b1106e3023b72117ee125711361c5a50/setup/work.cpp#L301-L359). English is the default. You supply the game, patch and Japanese voice files.
+
+**Already on regular 0.44?** [Update in place](../device/README.md#installation) and keep your app data. The launcher can reuse a valid ARM64 cache. The separate **The Last Story Undub** preview has its own storage. If moving from that app, [transfer your saves](../SAVES.md) and import the patch in 0.45.
 
 ## Install the patch
 
-1. Import the unmodified US game in the app. Wait for **Play** to become available.
+1. Open 0.45 and wait for **Play**. On a fresh installation, import your unmodified US game first.
 2. Allow about **2.5 GB of additional internal storage** for the installed patch, plus room for your source folder. For a replacement, keep enough space for both copies until it finishes.
-3. Open **Settings → Japanese voices → Choose folder**. Pick one of the folders below using the Android file picker.
+3. Open **Settings → Japanese voices · Experimental → Choose folder**. Select one of the folders below using the Android file picker.
 4. Keep the launcher open until it says the voices are enabled. Choose **Play**.
 
 | If you have | Folder to select |
@@ -22,7 +24,11 @@ Return to the launcher, open **Settings → Japanese voices** and choose **Switc
 
 **Remove patch** deletes the private copy and restores English. **Replace patch** stages a new copy first. If validation fails or you cancel, the installed copy and previous language choice are preserved. Benchmarks, diagnostic runs, traces and Test Native 60 continue to use the original game files.
 
-## Test build
+## Check playback
+
+Listen to the same spoken line in the opening scene in both languages. Check movie audio, character names and subtitle timing. Restart the app and confirm it remembers your selection. Host tests use synthetic data and cannot confirm in-game playback.
+
+## Separate test build for developers
 
 For a separate installation, follow the [build instructions](../../SIGNING.md) and add `--undub-preview` to the build command.
 
@@ -30,11 +36,9 @@ For a separate installation, follow the [build instructions](../../SIGNING.md) a
 python3 android/device/build_device.py --undub-preview
 ```
 
-The output is `build/android/device/Last-Story-Undub-Preview-unsigned.apk`. Sign it with Android Build Tools using your own test key. The Windows signer for the published 0.44 download only accepts that specific release.
+The output is `build/android/device/Last-Story-Undub-Preview-unsigned.apk`. Sign it with Android Build Tools using your own test key. The portable Windows signer only accepts the matching regular release APK.
 
 **The Last Story Undub** uses `org.laststory.nativeport.undub.portable`. It needs its own game import and compilation. Keep the original app installed. If you want to test an existing save, use [save transfer](../SAVES.md). A normal build keeps the original package ID.
-
-For a playback check, listen to the same spoken line in the opening scene with Japanese on and off, then compare a movie, a character name and subtitle timing. Restart the app to check that it remembers the selection. Host tests use synthetic data and cannot confirm in-game playback.
 
 ## Implementation
 

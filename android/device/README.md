@@ -1,12 +1,16 @@
-# The Last Story Native 0.44 · Android preview
+# The Last Story Native 0.45 · Android pre-release
 
 ## Installation
 
-Install a signed 0.44 ARM64 APK on Android 9 or newer with OpenGL ES 3.2. Choose your own US RVZ (disc ID `SLSEXJ`). Keep the launcher open for extraction and compilation. Allow about 6 GB of internal storage in addition to your RVZ. The launcher will enable **Play** when preparation finishes.
+**Updating from regular 0.44** — Back up your saves in **Manage saves**. Install the signed 0.45 APK over 0.44 without uninstalling or clearing app data. Both builds use `org.laststory.nativeport.wiikit.portable`. Version 0.45 advances the version code from 46 to 47 and requires the same signing certificate for an update.
 
-The 0.44 app ID is `org.laststory.nativeport.wiikit.portable`. It installs separately from 0.43 and older previews, including the older WiiKit app and TLS Static. It cannot see the other apps’ saves, compiled code, settings or shader caches. Keep the original installed and follow the [save transfer guide](../SAVES.md). Back up in the old app, import and compile in 0.44, then restore and verify in regular **Play**. Preserve the original backup.
+Open the launcher and wait for **Play**. It checks your existing game and links the new runtime with your [cached ARM64 code](#arm64-cache). Leave at least 512 MiB free for the compiler check. An intact cache avoids a full compile. If the cache is missing or fails verification, the launcher can rebuild from the installed game. **Recompile on device** forces a full build, so skip it for a normal update.
 
-For future updates retain this release package ID and signing certificate, increase the version code and keep app data intact. Compatible renderer updates can relink previously authenticated objects. A new install requires full compilation.
+**First installation** — Install a signed ARM64 APK on Android 9 or newer with OpenGL ES 3.2. Choose your own US RVZ (disc ID `SLSEXJ`). Keep the launcher open for extraction and compilation. Allow about 6 GB of internal storage in addition to your RVZ. The launcher will enable **Play** when preparation finishes.
+
+**Moving from the separate 0.44 Undub Preview or 0.43 and earlier** — These apps use different package IDs. Their game imports and compiled code stay private to each app. Keep the old app installed until you have [transferred your saves](../SAVES.md) and checked your progress in regular **Play**.
+
+**Japanese voices (experimental)** — English is the default. Once **Play** is available, import your own [UNDUB v1.2 patch or prepared PC folder](../undub/README.md) under **Settings → Japanese voices**. Allow an extra 2.5 GB for the installed patch. You can switch languages without recompiling.
 
 ## Audio
 
@@ -41,7 +45,7 @@ The first full build retains 231 ARM64 object files in private storage (about 83
 
 A changed translator, compiler, flags, target, headers, missing key or invalid object set can require another full compile. **Settings → Game files → Recompile on device** also forces one. Retry an interrupted update normally first. If a cached link repeatedly fails, use that manual rebuild as a repair. If cache storage fails, the game can still use its sealed library and the launcher reports the cache failure.
 
-[WiiKitCompiler](java/WiiKitCompiler.java) calls the progress listener after checking the US game inputs and before running any translator. The caching wrapper can stop there to reuse verified objects. On a full compile the terminal callback runs after LLD exits. The wrapper moves the objects to an inactive directory in the same filesystem, then commits the new slot and its authentication tag together after the compiler seals the library. The tag covers the game inputs, object names and contents, and code generation fingerprint. Change the object schema ID in the builder if a new generator changes the ARM64 calling convention or layout. Keep the version code for the next preview above 45.
+[WiiKitCompiler](java/WiiKitCompiler.java) calls the progress listener after checking the US game inputs and before running any translator. The caching wrapper can stop there to reuse verified objects. On a full compile the terminal callback runs after LLD exits. The wrapper moves the objects to an inactive directory in the same filesystem, then commits the new slot and its authentication tag together after the compiler seals the library. The tag covers the game inputs, object names and contents, and code generation fingerprint. Change the object schema ID in the builder if a new generator changes the ARM64 calling convention or layout. Increase the Android version code on each release.
 
 ## Playing and diagnosing
 
@@ -64,7 +68,7 @@ Use Linux x86-64 or WSL2, Python 3.12+, Git, JDK 21, CMake, Ninja, GNU Make, dpk
 python3 android/device/build_device.py
 ```
 
-The builder writes an aligned, unsigned `build/android/device/The-Last-Story-Native-0.44-arm64-v8a-unsigned.apk`. No APK, translated gameplay code or disc image enters the build. All on-device Java classes compile from `java/`. The declarations in `stubs/` are only for the other developer variants.
+The builder writes an aligned, unsigned `build/android/device/The-Last-Story-Native-0.45-arm64-v8a-unsigned.apk`. No APK, translated gameplay code or disc image enters the build. All on-device Java classes compile from `java/`. The declarations in `stubs/` are only for the other developer variants.
 
 The native build stages WiiKit, applies the runtime patches, builds SDL, the RVZ importer and a synthetic four-instruction diagnostic, and compiles all 32 C++ objects used for on-device linking. It builds the [Python launcher](bridge/generator.c) and GNU libiconv from source. The [dependency stage](toolchain/README.md) verifies third-party packages and prepares the CPython 3.14.5 standard library, LLVM and related libraries. Clang 21.1.8 still uses `-O1` for translated gameplay. Only the Android device creates the player's library during normal use.
 
@@ -112,6 +116,7 @@ The largest centre error across these fixtures fell from 58.294 to 0.049 interna
 
 ## Before public distribution
 
+- Update an existing 0.44 installation with a valid cache. Check for **Updated using cached ARM64 code**, load a save in English, then [test Japanese playback and switching](../undub/README.md#check-playback).
 - Test the exact release-signed APK on hardware. Verify fresh import, cancellation, recovery, save restoration, touch and handheld controls, audio, restart and longer gameplay outside the benchmark route.
 - Back up the external signing key. Verify the published certificate and keep the signed file checksum separate from the unsigned one.
 - Distribute the matching [source and notices](../../DISTRIBUTION.md) alongside the installer. The workflow tests both the unsigned device edition and the separate hybrid variant. It does not receive release credentials.

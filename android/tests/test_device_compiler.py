@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Android 0.44, 2026-12-29.
+# Android 0.45, 2026-12-30.
 """Exercise the on-device Java pipeline with synthetic inputs and stand-in ARM64 tools."""
 from pathlib import Path
 import os
@@ -23,6 +23,9 @@ class DeviceCompilerTests(unittest.TestCase):
                 zip.writestr("assets/wiikit/cc1.txt", "-cc1\n-O1")
                 zip.writestr("assets/wiikit/link.txt", "ld/runtime.o @GAME@ -lSDL3")
                 zip.writestr("assets/wiikit/ld/runtime.o", "runtime")
+            with zipfile.ZipFile(tmp / "update.apk", "w") as zip:
+                zip.writestr("assets/wiikit/link.txt", "ld/updated.o @GAME@ -lSDL3")
+                zip.writestr("assets/wiikit/ld/updated.o", "updated")
             with zipfile.ZipFile(tmp / "bad.apk", "w") as zip:
                 zip.writestr("assets/wiikit/../escaped", "invalid")
 
@@ -51,7 +54,12 @@ fi
 echo "$5" > "$5"
 """)
             tool("lld", r"""
-[ "$#" = 236 ] && [ "$1" = ld/runtime.o ] && [ -f "$1" ] || exit 11
+[ "$#" = 236 ] || exit 11
+case "$1" in
+    ld/runtime.o) [ "$(cat "$1")" = runtime ] || exit 15 ;;
+    ld/updated.o) [ "$(cat "$1")" = updated ] || exit 16 ;;
+    *) exit 17 ;;
+esac
 shift
 for name in $(cat "$LD_LIBRARY_PATH/order"); do
     [ "${1##*/}" = "$name" ] && [ -s "$1" ] || exit 12

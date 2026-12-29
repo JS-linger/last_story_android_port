@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Android 0.44, 2026-12-29.
+// Android 0.45, 2026-12-30.
 package org.laststory.nativeport;
 
 import java.io.File;
@@ -94,7 +94,26 @@ public final class DeviceCompilerTest {
         assert !AotIntegrity.valid(game);
         // A verified cache hit must work with the translator absent.
         Files.delete(bin.toPath().resolve("libtlsgen.so"));
+        Files.delete(bin.toPath().resolve("libtlsclang.so"));
         assert prepare(apk, QUIET).contains("No recompilation");
+        // A runtime update uses a fresh staging directory, with only the two
+        // game inputs. It must relink from the app's cache without translation.
+        File staging = new File(files, "update") {
+            @Override public long getUsableSpace() { return WiiKitCompiler.RESERVE; }
+        };
+        for (String path : new String[]{"sys/main.dol", "files/LastWorld.sel"}) {
+            Path target = staging.toPath().resolve(path);
+            Files.createDirectories(target.getParent());
+            Files.copy(game.toPath().resolve(path), target);
+        }
+        String update = CachedCompiler.prepare(base.resolve("update.apk").toFile(), bin, files,
+                staging, false, (done, total) -> {
+                    assert done == -1 || done == -2 || done == total : "Unexpected compile step " + done;
+                });
+        assert update.contains("No recompilation");
+        assert AotIntegrity.valid(staging);
+        assert new GameObjectCache(files, staging, "incompatible").lookup() == null;
+        System.out.println("PASS update using cached code with a new runtime and no translator or compiler");
         assert AotIntegrity.valid(game);
         SecretKey key = AotKey.key;
         AotKey.key = null;

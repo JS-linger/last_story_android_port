@@ -1,16 +1,16 @@
 # Distributing the Android port
 
-**Modified for Android on 29 December 2026 · 0.44**
+**Modified for Android on 30 December 2026 · 0.45**
 
 This source kit adapts [thebradshaw/laststory-native](https://github.com/thebradshaw/laststory-native/tree/6d0d6e52b1106e3023b72117ee125711361c5a50) by Vibe Slop Studios and contributors. Changes include the launcher, file import, on-device compilation, OpenGL ES renderer, presentation timing, interpolation, controls, save transfer, benchmarks and audio output. This is an unofficial, independent project.
 
-The 30 December 2026 development branch adds an optional Japanese voice importer and language selection. The player supplies the patch separately.
+Version 0.45 adds an experimental Japanese voice importer and language selection. The player supplies the patch separately.
 
 ## Code and notices
 
 | Component | Terms and location |
 | --- | --- |
-| Upstream PC port and Android additions | [GNU GPL version 3](LICENSE) and [Android modification notice](licenses/android-0.44.txt) |
+| Upstream PC port and Android additions | [GNU GPL version 3](LICENSE) and [Android modification notice](licenses/android-0.45.txt) |
 | Samuele Voltan’s pc-thelaststory and WiiKit | Original [game layer](licenses/pc-thelaststory-MIT.txt) and [WiiKit](licenses/wiikit-MIT.txt) MIT notices |
 | FidelityFX Super Resolution | [AMD MIT notice](licenses/fidelityfx-fsr-MIT.txt) |
 | SDL 3.2.24 and RVZ decoding | SDL's zlib licence from its source archive. Zstandard under BSD terms, bzip2 under its licence and public-domain LZMA decoders. See [RVZ notices](licenses/rvz-codecs.txt) and the four source archives in build/. |
@@ -23,9 +23,9 @@ The launcher can export the full notices via **Save licences**. The APK stores t
 
 ## Release procedure
 
-- Preserve existing copyright and licence text, include dated notices of further changes and make the exact corresponding source freely accessible next to the signed binary. This includes scripts controlling compilation and installation. The 0.44 source ZIP includes the source and scripts for the Android compiler integration. It acquires pinned third-party development tools separately.
+- Preserve existing copyright and licence text, include dated notices of further changes and make the exact corresponding source freely accessible next to the signed binary. This includes scripts controlling compilation and installation. The 0.45 source ZIP includes the source and scripts for the Android compiler integration. It acquires pinned third-party development tools separately.
 - Ensure recipients can modify the library and rebuild, relink and install their own versions using their own signing keys. Retain the libiconv sources and LGPL notice. Do not impose additional restrictions on modification or reverse engineering for debugging such modifications.
-- Use a clean checkout. From the exact tested commit, run `git archive --format=zip --prefix=LastStory-Android-0.44-Source/ --output=../LastStory-Android-0.44-Source.zip HEAD`. Check that the archive contains the four dependency sources in build/ and the GNU tarball under android/device/toolchain/vendor/. Test a fresh extraction before uploading.
+- Use a clean checkout. From the exact tested commit, run `git archive --format=zip --prefix=LastStory-Android-0.45-Source/ --output=../LastStory-Android-0.45-Source.zip HEAD`. Check that the archive contains the four dependency sources in `build/`, the GNU tarball under `android/device/toolchain/vendor/` and `android/undub/decoders.tar.xz`. Test a fresh extraction before uploading.
 - The [signing guide](SIGNING.md) covers key creation, upgrade identity and checksums. Use the separate on-device installer builder. The developer-only static build can contain translated game code and must remain private.
 - The launcher and source distribution require the player to supply the supported game. This project has no affiliation with or endorsement from the rights holders. Review applicable distribution and trademark requirements for the intended channel.
 

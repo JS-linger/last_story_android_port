@@ -2,7 +2,7 @@
 
 # The Last Story Native for Android
 
-**Unofficial Android preview · 0.44 · ARM64** · Work in progress. Expect bugs and unfinished features.
+**Unofficial Android port · 0.45 pre-release · ARM64**
 
 Android port, renderer improvements and frame pacing by [JS-linger](https://github.com/JS-linger).
 
@@ -10,9 +10,9 @@ Run *The Last Story* natively on an Android phone or handheld. The app compiles 
 
 **You need your own US Wii copy of the game.** Neither the APK nor the source ZIP includes the game, its assets or a precompiled translation of its executable.
 
-**Japanese voices (test branch)** — Import an unpacked UNDUB v1.2 patch or a prepared PC folder under **Settings → Japanese voices**. [Installation and test build](android/undub/README.md). The public 0.44 download below does not include this feature.
+**New in 0.45 · Japanese voices (experimental)** — English remains the default. Import your own UNDUB v1.2 patch under **Settings → Japanese voices**. You can switch languages without recompiling. [Patch setup and supported folders](android/undub/README.md)
 
-**[Download the signed APK (0.44 · ARM64)](https://github.com/JS-linger/last_story_android_port/releases/download/v0.44/The-Last-Story-Native-0.44-arm64-v8a.apk)** · [Release notes and checksum](https://github.com/JS-linger/last_story_android_port/releases/tag/v0.44)
+**[Download the signed APK (0.45 · ARM64)](https://github.com/JS-linger/last_story_android_port/releases/download/v0.45/The-Last-Story-Native-0.45-arm64-v8a.apk)** · [Release notes and checksum](https://github.com/JS-linger/last_story_android_port/releases/tag/v0.45)
 
 [Smooth 60](#smooth-60) · [Getting started](#getting-started) · [Device testing](#device-testing) · [Controls and saves](#controls-and-saves) · [Developer guide](#developer-guide)
 
@@ -22,7 +22,7 @@ The native runtime, renderer and frame interpolation come from **[thebradshaw/la
 
 Special thanks to **Samuele Voltan** for [pc-thelaststory](https://github.com/vs-sr-dev/pc-thelaststory), which supplied the game layer, function names and hooks, and [WiiKit](https://github.com/vs-sr-dev/wiikit), the Wii recompilation toolkit and runtime.
 
-Modified for Android on 29 December 2026. Distributed under [GNU GPL v3](LICENSE).
+Modified for Android on 30 December 2026. Distributed under [GNU GPL v3](LICENSE).
 
 ## Smooth 60
 
@@ -46,11 +46,15 @@ The **1080p+ / 60** preset selects Smooth 60. **Use regular Play to keep your pr
 
 ## Getting started
 
+**Updating from regular 0.44?** Back up your saves and install the 0.45 APK signed with the same release key over your existing app. Keep your app data intact. The launcher can usually reuse your game and relink its cached ARM64 code. Wait for **Play**. [Update and migration guide](android/device/README.md#installation)
+
+### First installation
+
 - **Device** — 64-bit ARM, Android 9 or newer and OpenGL ES 3.2.
 - **Storage** — About 6 GB of free internal storage in addition to your RVZ.
 - **Game** — An RVZ of the unmodified US Wii release, disc ID `SLSEXJ`.
 
-1. Install the signed `The-Last-Story-Native-0.44-arm64-v8a.apk`. If you have the source kit or an unsigned installer, see [Building and signing](SIGNING.md).
+1. Install a signed **The Last Story Native** APK. If you have the source kit or an unsigned installer, see [Building and signing](SIGNING.md).
 2. Tap **Choose RVZ** and select your file from internal storage or a microSD card. Copy cloud files to the device first. The file picker must support random access.
 3. **Keep the launcher open** while it checks the disc and executable, extracts the files and compiles the game. The first launch takes longer.
 4. For the tested setup, choose **Settings → Graphics → 1080p+ / 60 → Save**, then tap **Play**.
@@ -63,7 +67,7 @@ WiiKit translates the game’s PowerPC code to C++. The bundled Clang 21 compile
 
 The app reuses the compiled library on later launches. Compatible updates can relink cached objects. A change to the compiler or game inputs can require a full rebuild.
 
-**Coming from 0.43 or earlier?** The 0.44 release installs alongside the previous test version. Back up your saves in the old app, import the game in 0.44, then restore your backup. Keep the old app installed until you have checked your progress. The new installation needs its own storage and one full compile. See [installation and migration](android/device/README.md#installation).
+**Coming from 0.43 or earlier, or the separate 0.44 Undub Preview?** These apps have their own storage. A fresh installation of The Last Story Native needs its own import and full compile. [Transfer your saves](android/SAVES.md) and check your progress before removing the old app.
 
 ## Device testing
 
@@ -76,7 +80,7 @@ Testing on earlier Android previews targeted **1080p at 60 FPS**.
 
 At 3× the renderer draws a 1920 × 1344 image, then fits it to a 16:9 viewport. That gives 1920 × 1080 on a 1080p display. Output size follows Android’s display settings.
 
-The 0.44 installer has been tested on a physical Android device. Full-game completion and a sustained 60 FPS lock remain unverified. Fast-forwarding cutscenes, returning to gameplay and encountering new shaders can still cause brief dips. The app caches shaders and prepares known ones before play.
+The 0.44 installer has been tested on a physical Android device. The separate Undub Preview has had about five minutes of playtesting. The 0.45 upgrade still needs a device test. Full-game completion and a sustained 60 FPS lock remain unverified. Fast-forwarding cutscenes, returning to gameplay and encountering new shaders can still cause brief dips. The app caches shaders and prepares known ones before play.
 
 ## Controls and saves
 
@@ -105,9 +109,9 @@ Open **Settings → Advanced → Last performance** before starting another sess
 
 This source snapshot uses [laststory-native at `6d0d6e5`](https://github.com/thebradshaw/laststory-native/tree/6d0d6e52b1106e3023b72117ee125711361c5a50) and [WiiKit at `241ab87`](https://github.com/vs-sr-dev/wiikit/tree/241ab87091571df299196d1064eb2791d111eeed). The build applies the [PC runtime patch](patches/wiikit-local.patch) before the Android patches.
 
-The 0.44 installer builds directly from this repository with standard Android development tools and pinned third-party packages. A prior APK and a game dump are unnecessary. The player supplies the game when using the installed app.
+The 0.45 installer builds directly from this repository with standard Android development tools and pinned third-party packages. A prior APK and a game dump are unnecessary. The player supplies the game when using the installed app.
 
-- [Sign the supplied 0.44 APK on Windows](SIGNING.md#portable-signing-on-windows). Put [the portable signer](Sign-LastStory-0.44.cmd) beside the unsigned APK and double-click it. It downloads and verifies its own tools.
+- [Sign the supplied 0.45 update on Windows](SIGNING.md). Put [the portable signer](Sign-LastStory-0.45.cmd) beside the unsigned APK and double-click it. Updates to the public 0.44 app require the original release key.
 - [Build and sign the ARM64 installer](SIGNING.md). On Linux x86-64 or Ubuntu under WSL2, prepare the SDK and run `python3 android/device/build_device.py`. Sign the resulting aligned APK with your own key. Release signing is separate from compilation.
 - [On-device compiler](android/device/README.md#rebuilding-the-preview). All project-specific code, including the Java compiler driver, native launcher and 32 link objects, builds from source. The installer bundles [pinned LLVM and Python tools](android/device/toolchain/README.md) so the phone can compile offline.
 - [Run the host and renderer tests](android/device/README.md#verification). Start with `bash android/tests/source.sh`. The optional ARM64 test runs the packaged translator, compiler and linker on a synthetic example.

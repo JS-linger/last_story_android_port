@@ -2,7 +2,11 @@
 
 The Android launcher includes save transfers from 0.27 onwards. Each installed app ID has separate storage. An older installation such as 0.23 has no export command. Leave it installed if it holds progress you want to keep. A new app alongside it cannot read its private saves.
 
-The 0.44 launcher and previews from 0.42 onward show **Manage saves** on the home screen once the game is installed. On older previews, first open **More options**. Keep 0.43 installed alongside 0.44 until the new installation loads your transferred save. Each installation needs its own imported game and private compilation cache.
+**Updating from regular 0.44 to 0.45?** Back up your saves first, then [update the app in place](device/README.md#installation). Existing saves stay in the app. You can skip the restore step.
+
+**Moving from the separate 0.44 Undub Preview, 0.43 or an earlier app?** Keep the old app until you have checked your transferred save. A backup moves saves only. A new installation needs its own game import and compilation. Import any Japanese voice patch separately.
+
+From 0.42 onward, **Manage saves** appears on the home screen once the game is installed. On older previews, first open **More options**.
 
 ## Back up
 
@@ -14,7 +18,7 @@ A cancelled or failed export can leave an incomplete document in the selected fo
 
 ## Restore
 
-1. Import your own US game on the destination device. If you already have saves there, make a separate backup first.
+1. If the destination app has no game installed, import your own US game. If you already have saves there, make a separate backup first.
 2. Choose **Manage saves → Restore from backup**. Select a `.tlssave` file you created and confirm the replacement. A restore replaces the whole set of regular saves, including slots missing from the backup.
 3. Open **Play** and check your progress before removing the old installation or its backups.
 

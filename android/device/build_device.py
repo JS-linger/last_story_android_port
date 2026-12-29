@@ -53,7 +53,7 @@ def runtime(payload, build, ndk, sdl):
     copy(ROOT / "config/keys-confirm-a.txt", payload / "assets/keys-confirm-a.txt")
     copy(BUILD / "rvz-codecs/NOTICES.txt", payload / "assets/rvz-licenses.txt")
     third = payload / "assets/toolchain-notices.txt"
-    blocks = [(ROOT / "licenses/android-0.44.txt").read_bytes(), notices(sdl), third.read_bytes()]
+    blocks = [(ROOT / f"licenses/android-{VERSION}.txt").read_bytes(), notices(sdl), third.read_bytes()]
     for n in ("NOTICE", "NOTICE.toolchain"):
         blocks += [f"Android NDK r28c · {n} (includes notices for components outside this package)".encode(),
                    (ndk / n).read_bytes()]
@@ -64,6 +64,7 @@ def runtime(payload, build, ndk, sdl):
 def revisions(payload):
     # Include compiler policy in the object key. Only runtime-dependent changes
     # should relink the authenticated cache without recompiling the game.
+    # These are cache format IDs. Keep them stable across compatible app updates.
     code = hashlib.sha256(b"wiikit-44/objects-v1")
     engine = hashlib.sha256(b"wiikit-44/runtime-v1")
     for name in sorted(DATA):

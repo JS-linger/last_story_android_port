@@ -38,7 +38,8 @@ import java.util.Arrays;
 
 /** The launcher stays alive when the separate SDL process exits. */
 public final class ImportActivity extends Activity {
-    static final String VERSION = "0.44";
+    static final String VERSION = "0.45";
+    private static final String VOICE_OPTION = "Japanese voices  ·  Experimental";
     private static final int PICK_FOLDER = 61, PICK_RVZ = 62, EXPORT_BUILD = 63,
             EXPORT_TIMINGS = 64, EXPORT_SCENES = 65, BACKUP_SAVES = 66, RESTORE_SAVES = 67,
             PLAY_SESSION = 68, EXPORT_NOTICES = 69, PICK_UNDUB = 70;
@@ -197,7 +198,7 @@ public final class ImportActivity extends Activity {
         if (s.ready) {
             GraphicsOptions g = GraphicsSettings.read(this);
             boolean japanese = task.useUndub();
-            voices.setText(!task.hasUndub() ? "Japanese voices" : japanese
+            voices.setText(!task.hasUndub() ? VOICE_OPTION : japanese
                     ? "Japanese voices  ·  On" : "Japanese voices  ·  Off");
             String summary = GraphicsOptions.SCALE[g.scale] + (g.smooth ? "  ·  Smooth 60" : "  ·  Original 30")
                     + "  ·  Touch " + ControlsActivity.MODES[touchMode] + (japanese ? "  ·  Japanese voices" : "");
@@ -237,7 +238,7 @@ public final class ImportActivity extends Activity {
                         + "In game, Start is + and Select is −. Auto hides touch controls when a controller connects.\n\n"
                         + "Save in the game first. Back up saves in Manage saves before uninstalling. "
                         + "Use Settings → Advanced for diagnostics and reports.\n\n"
-                        + "Unofficial Android port of thebradshaw/laststory-native by Vibe Slop Studios and contributors. Requires your own US Wii copy. Modified for Android on 29 December 2026. GPLv3. See Save licences for full notices.")
+                        + "Unofficial Android port of thebradshaw/laststory-native by Vibe Slop Studios and contributors. Requires your own US Wii copy. Modified for Android on 30 December 2026. GPLv3. See Save licences for full notices.")
                 .setNegativeButton("Close", null)
                 .setPositiveButton("Save licences", (d, which) -> exportNotices()));
     }
@@ -600,7 +601,7 @@ public final class ImportActivity extends Activity {
             return;
         }
         boolean japanese = task.useUndub();
-        menu("Japanese voices", new String[]{japanese ? "Switch to English" : "Switch to Japanese",
+        menu(VOICE_OPTION, new String[]{japanese ? "Switch to English" : "Switch to Japanese",
                         "Replace patch…", "Remove patch…"},
                 new Runnable[]{() -> { task.setUndub(!japanese); refresh(); },
                         () -> chooseVoices(true), this::removeVoices});
@@ -609,7 +610,7 @@ public final class ImportActivity extends Activity {
     private void chooseVoices(boolean replace) {
         showAlert(new AlertDialog.Builder(this)
                 .setTitle(replace ? "Replace Japanese voices?" : "Add Japanese voices?")
-                .setMessage("Choose the folder with the unpacked UNDUB v1.2 patch or the undub folder prepared by PC SETUP. "
+                .setMessage("Japanese voices are experimental. Choose the unpacked UNDUB v1.2 folder or the undub folder prepared by PC SETUP. "
                         + "Allow about 2.5 GB of free internal storage.\n\n"
                         + (replace ? "Your current patch stays in place until the new import succeeds. " : "")
                         + "Regular Play will use Japanese voices and the patch’s text changes. Switch back to English here.")
@@ -984,7 +985,7 @@ public final class ImportActivity extends Activity {
         button(home, "Help & about", false, this::help);
         graphics = button(options, "Graphics", false, this::graphicsSettings);
         if (BuildVariant.DEVICE) audio = button(options, "Audio", false, this::audioSettings);
-        voices = button(options, "Japanese voices", false, this::voiceSettings);
+        voices = button(options, VOICE_OPTION, false, this::voiceSettings);
         controls = button(options, "Touch controls", false, () -> {
             if (!task.status().busy) startActivity(new Intent(this, ControlsActivity.class));
         });

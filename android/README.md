@@ -1,12 +1,12 @@
-# The Last Story Native · Android 0.44
+# The Last Story Native · Android 0.45
 
-The [0.44 on-device edition](device/README.md) compiles the supported US Wii release locally. Start with that guide for phones and handhelds. This file also preserves development notes for earlier test versions, the separate hybrid variant and private static builds. See [building and signing](../SIGNING.md) for the current public installer.
+The [0.45 on-device edition](device/README.md) compiles the supported US Wii release locally. Start with that guide for phones and handhelds. This file also preserves development notes for earlier test versions, the separate hybrid variant and private static builds. See [building and signing](../SIGNING.md) for the current public installer.
 
 ## Install on a Galaxy S25 Ultra or Odin 3
 
 See [installation and migration](device/README.md#installation) before moving from a previous preview.
 
-1. Install the signed **The Last Story Native 0.44**. It installs separately from 0.43. Keep the old copy until you have transferred your saves.
+1. Install the signed **The Last Story Native 0.45**. Update 0.44 in place to keep your saves and reuse verified ARM64 code. If you use 0.43 or the separate Undub Preview, keep it installed until you have transferred your saves.
 2. Open **Settings → Touch controls**. Try the buttons and drag both sticks, adjust size, opacity and haptics, then choose **Done**. The settings carry over to the next launch. **Settings → Advanced → Run diagnostics** separately tests the interpreter, graphics, audio and physical gamepad.
 3. On a fresh install leave roughly 6 GB free in internal storage in addition to your original RVZ. Tap **Choose RVZ** and select your own unmodified US Wii release (`SLSEXJ`) in Android’s file picker. A local file on the device or a microSD card works if the provider allows random access. Copy cloud files to local storage first. No PC conversion or compilation is required.
 4. Keep the launcher open during the one-time extraction and compilation. It checks the disc ID and executable revision, extracts into a private staging directory, verifies the file list and enables **Play**. Subsequent launches use the installed copy. You can cancel an import without deleting a previous install. Replacing an existing import needs room for the new copy in addition to the current one.
@@ -101,7 +101,7 @@ python3 android/tools/gameplay_trace.py --input suite27/pass1/frames.bin --out s
 
 Each profile uses an even pass number for normal speed and the next odd number for fast-forward. Standard uses 0 and 1, 0.21 renderer 2 and 3, and Light effects 4 and 5. The splitter writes a machine-readable index and copies complete timing rings into `suite27/qa` for offline pacing tests. The pass directories also contain incomplete diagnostics when available. The events file uses nanoseconds since the start of the timing ring. The state markers capture changes in menu, actor, mask, event and speed flags for diagnosing an interrupted route. A replay can compare scheduling policies against captured arrivals. Actual phone display timing still comes from the physical run.
 
-To compare presentation requests for a 0.20 through 0.44 export, build the replay tool against EGL and use another empty destination.
+To compare presentation requests for a 0.20 through 0.45 export, build the replay tool against EGL and use another empty destination.
 
 ```sh
 c++ -std=c++20 -O2 -Iandroid/native android/tools/replay_trace.cpp -lEGL -o /tmp/tls-replay
@@ -246,7 +246,7 @@ Version 0.22 adds the `EV22` tag at header offset 48. In tagged records, the upp
 
 The static game thread samples state once per game swap during capture. The render thread records the latest sample at enqueue, which can be ahead of the visible picture. Use the timeline and the ±250 ms event windows to review scene and actual fast-forward changes. They do not establish a button press or the exact scan-out of a scene cut. Older captures lack these samples.
 
-The replay reads captures from 0.15 through 0.44. It checks the production clock's deadlines, targets and pacing decisions against the captured timing inputs and reconstructs queue evictions. Older recordings lack the extra timing and activity measurements. Picture flag 512 identifies the 0.16 spacing guard, 1024 marks a spacing adjustment for the next deadline and 2048 marks a recovery. At the beginning of a truncated ring the initial clock phase is an estimate. A separate experiment feeds the recorded arrivals and CPU service costs in presentation order through nine queue-depth and preparation-lead combinations under six timing policies. Version 0.20 retained policy 19. Compare the six **depth 3 lead 3 ms** rows for normal adaptive operation. The results include evictions, adjacent real pictures, queue age and counts of short or long intervals between swap starts. The service sample count limits the number of pictures the model can process. Remaining pictures at the end of a run can still be queued. The boundary count measures midpoints near a predicted compositor deadline. A shift moves the schedule forward after three qualifying midpoints. Neither count measures visible drops. The experiment holds the producer and service costs fixed. Changes to the queue can alter driver and game behaviour on the phone, so the results are hypotheses to test on hardware. The recording contains neither full game state nor a GPU command stream.
+The replay reads captures from 0.15 through 0.45. It checks the production clock's deadlines, targets and pacing decisions against the captured timing inputs and reconstructs queue evictions. Older recordings lack the extra timing and activity measurements. Picture flag 512 identifies the 0.16 spacing guard, 1024 marks a spacing adjustment for the next deadline and 2048 marks a recovery. At the beginning of a truncated ring the initial clock phase is an estimate. A separate experiment feeds the recorded arrivals and CPU service costs in presentation order through nine queue-depth and preparation-lead combinations under six timing policies. Version 0.20 retained policy 19. Compare the six **depth 3 lead 3 ms** rows for normal adaptive operation. The results include evictions, adjacent real pictures, queue age and counts of short or long intervals between swap starts. The service sample count limits the number of pictures the model can process. Remaining pictures at the end of a run can still be queued. The boundary count measures midpoints near a predicted compositor deadline. A shift moves the schedule forward after three qualifying midpoints. Neither count measures visible drops. The experiment holds the producer and service costs fixed. Changes to the queue can alter driver and game behaviour on the phone, so the results are hypotheses to test on hardware. The recording contains neither full game state nor a GPU command stream.
 
 ### Compare adaptive frame pacing with 0.13 timing
 
@@ -391,10 +391,10 @@ Adjust the SDK and JDK paths to your installation. `ANDROID_NDK_HOME` can overri
 
 | Mode | Output under `build/android/` |
 | --- | --- |
-| `--public` | `public/arm64-v8a/TLS-Preview-0.44-arm64-v8a.apk` |
-| `--public --release` | `public/arm64-v8a/TLS-Android-0.44-arm64-v8a.apk` |
-| `--portable` | `portable/arm64-v8a/TLS-Portable-0.44-arm64-v8a.apk` |
-| `--rvz /path/to/your-game.rvz` or `--portable --static-inputs /path/to/TLS-Static-Inputs.zip` | `static-portable/arm64-v8a/TLS-Static-0.44-arm64-v8a.apk` |
+| `--public` | `public/arm64-v8a/TLS-Preview-0.45-arm64-v8a.apk` |
+| `--public --release` | `public/arm64-v8a/TLS-Android-0.45-arm64-v8a.apk` |
+| `--portable` | `portable/arm64-v8a/TLS-Portable-0.45-arm64-v8a.apk` |
+| `--rvz /path/to/your-game.rvz` or `--portable --static-inputs /path/to/TLS-Static-Inputs.zip` | `static-portable/arm64-v8a/TLS-Static-0.45-arm64-v8a.apk` |
 | Default diagnostic | `probe/arm64-v8a/TLS-Probe-arm64-v8a.apk` |
 | `--abi x86_64` diagnostic | `probe/x86_64/TLS-Probe-x86_64.apk` |
 | `--game /path/to/game` | `private/arm64-v8a/TLS-Private-arm64-v8a.apk` |
@@ -534,6 +534,6 @@ The dispatcher harness compares register and memory results with the reference s
 
 ## Licence
 
-See the [0.44 distribution checklist](../DISTRIBUTION.md) and [toolchain licences](device/toolchain/README.md).
+See the [0.45 distribution checklist](../DISTRIBUTION.md) and [toolchain licences](device/toolchain/README.md).
 
 Android additions are distributed under the project's GPL v3 licence. See `LICENSE`, `licenses/` and `wiikit/LICENSE` for upstream terms. SDL 3.2.24 is distributed under its zlib licence in the included source archive. The RVZ reader uses Zstandard 1.5.7 (BSD), bzip2 1.0.8 and the public-domain LZMA and LZMA2 decoding files from 7-Zip 25.01. Their notices are included at `assets/rvz-licenses.txt` in the APK. The APK includes the project, SDL and MIT notices at `assets/notices.txt`. The original sword, crescent and ribbon illustration was generated for this fork and contains no extracted game artwork. The game belongs to its respective rights holders.
