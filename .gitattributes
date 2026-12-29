@@ -4,3 +4,5 @@
 *.png binary
 *.tar.gz binary
 *.tar.xz binary
+# Preserve the Windows signer byte-for-byte in checkouts and archives.
+*.cmd -text whitespace=cr-at-eol

@@ -1,16 +1,50 @@
-# Sign The Last Story Native 0.44 on your PC
+# Sign and publish The Last Story Native 0.44
 
-The Android release ID is `org.laststory.nativeport.wiikit.portable`, version code **46**. It installs alongside the earlier private preview. Signing establishes the identity for future releases. Keep the private key, password and backup under your control.
+**For the supplied APK on Windows 10 or 11 x64, use the portable signer below.** Windows PowerShell is included with Windows. You do not need Python, Android Studio, a JDK installation or the game.
 
-Choose one route. To sign the supplied aligned installer, follow **A**. To compile the installer yourself on Windows, follow **B** in WSL2, then return to **A**. The signing helper is in the source ZIP. Keep it with the other source files.
+If you are building your own installer, start with [Build from source](#build-from-source), then use [Manual signing](#manual-signing). The portable signer only accepts the exact unsigned 0.44 APK supplied with this release.
 
-## A. Sign an unsigned APK on Windows
+## Portable signing on Windows
 
-### 1. Prepare the PC
+1. **Extract the release kit** into a writable folder on your PC. Keep the source ZIP inside it intact. If you downloaded the files separately, extract [Sign-LastStory-0.44.cmd](Sign-LastStory-0.44.cmd) from the top level of the source ZIP and put it beside `The-Last-Story-Native-0.44-arm64-v8a-unsigned.apk`. Keep both filenames unchanged.
+2. **Double-click the script.** Check whether it will create a key or reuse one. If you already have a release key elsewhere, stop and restore it first. Review the [Android SDK terms](https://developer.android.com/studio#terms) and enter **Y** if you accept them.
+3. **Enter the key password.** For a new key, choose a long, unique password, type it twice, then enter it again to sign. For an existing key, enter its password once. Typing stays hidden. Save the password in a password manager.
+4. **Wait for “Signed and verified.”** The script leaves the original APK untouched and writes two files in the same folder.
+
+| Output | Purpose |
+| --- | --- |
+| `The-Last-Story-Native-0.44-arm64-v8a.apk` | Signed installer to test and publish |
+| `The-Last-Story-Native-0.44-arm64-v8a.apk.sha256` | Checksum for that signed installer |
+
+**Before publishing, make an encrypted offline backup of your key.** The script keeps the PKCS12 keystore at `%USERPROFILE%\AndroidSigning\laststory-release.p12` with alias `laststory`. Keep it private and store the password separately. Future updates use the same key. Never commit it to Git or upload it with a release.
+
+The script records the public certificate fingerprint in `%USERPROFILE%\AndroidSigning\laststory-release.cert.sha256`. Keep a copy so you can check future releases. If the fingerprint changes or the key is missing while that record exists, the script stops. Restore the original key before continuing.
+
+### What the script checks
+
+The script checks the input APK before downloading anything. It downloads about 103 MiB of portable tools per run from Eclipse Adoptium and Google, verifies both archives by SHA-256 and extracts them into a temporary folder. It uses Temurin Java 21 and Android Build Tools 36.0.0 to check 16 KiB alignment, sign locally and verify a single release signer with APK Signature Scheme v3. It cleans up the temporary tools on exit.
+
+The expected SHA-256 for the **unsigned** 0.44 APK is
+
+```text
+f7314cb226cecc524573405345399c30b07fe09c03e0ef9cc7baf1c24a31a948
+```
+
+- **Hash mismatch** — Get a fresh copy of the original file. If you built your own APK, use the manual route below.
+- **Output already exists** — Move the existing signed APK and its checksum to a safe folder before trying again.
+- **Signing failed** — Check the password and key location. A key created before a failed signing attempt remains available for the next run.
+
+Continue to [Test and publish](#test-and-publish) after signing. The remaining setup instructions are for developers. Open this guide inside the extracted source tree to follow its links to project files.
+
+## Manual signing
+
+Use this route for a local build or an existing Android toolchain. The Python helper checks the package, payload and signature.
+
+### 1. Prepare the Windows PC
 
 1. Install Python 3.12 or newer, a JDK 21 distribution with `keytool.exe` and Android SDK Build Tools **36.0.0**. In Android Studio go to **SDK Manager → SDK Tools → Show Package Details** to select that version. The Build Tools include AAPT2, zipalign and apksigner.
 2. Extract `LastStory-Android-0.44-Source.zip`. Open PowerShell **inside the extracted folder that contains README.md and android/**.
-3. Save the unsigned APK in Downloads. For the supplied artifact, compare its SHA-256 with the supplied checksum before signing. For a self-build use your own output from B.
+3. Copy your unsigned APK to Downloads. For the supplied file, compare its SHA-256 with the value above before signing. For a local build, use the checksum you recorded when you built it.
 4. In the commands below, set the JDK and SDK paths to the locations on your machine. If JAVA_HOME already points to JDK 21, keep it. Both paths must point to the installation directories, without a trailing bin.
 
 ```powershell
@@ -27,7 +61,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath $apk | Format-List
 
 ### 2. Create the permanent key once
 
-Skip this step on later releases. If the file already exists, locate the correct key and verify its certificate. Creating a different key will normally stop existing users from updating in place.
+If you already have the key, including one created by the portable signer, skip this step and use that key in step 3. Keep your signing identity consistent across updates.
 
 ```powershell
 New-Item -ItemType Directory -Force -Path $keys | Out-Null
@@ -60,7 +94,9 @@ py -3 .\android\device\sign_release.py --apk "$apk" --keystore "$key" --expect-c
 
 The helper rejects an unexpected certificate before moving the candidate into place. Do not edit or realign a signed APK. Windows may show APK files as ZIP archives. Keep the original extension.
 
-## B. Build from source in Ubuntu 24.04 or WSL2
+## Build from source
+
+Use Ubuntu 24.04 on Linux x86-64 or under WSL2.
 
 This route builds all project-specific Java and native components, the installer and the replacement GNU libiconv library. It uses standard SDKs and pinned upstream binaries for Clang, LLD and CPython. It takes no prior APK, retail disc, extracted game, generated game code or signing credentials.
 
@@ -86,20 +122,24 @@ sha256sum build/android/device/*-unsigned.apk
 
 The first build downloads roughly 85 MiB of pinned dependencies in addition to the installed SDK and NDK. See [toolchain details](android/device/toolchain/README.md) for the dependency list and checksums. A download failure or a hash mismatch stops the build. Retain the verified `build/android/device-downloads/` directory privately so future builds can use `python3 android/device/build_device.py --offline`. The four SDL and RVZ source archives are in `build/`. A clean build with a separate populated cache can use `--cache /path/to/cache --offline`.
 
-For PC signing copy only the unsigned output back to Windows, replacing YOUR_WINDOWS_USER with your account folder name.
+For signing on Windows, copy the unsigned output from WSL2 to a separate folder in Windows and follow [Manual signing](#manual-signing). The example uses Downloads. Replace YOUR_WINDOWS_USER with your account folder name and move any earlier APK with the same name out of Downloads first.
 
 ```bash
-cp build/android/device/The-Last-Story-Native-0.44-arm64-v8a-unsigned.apk "/mnt/c/Users/YOUR_WINDOWS_USER/Downloads/"
+cp -i build/android/device/The-Last-Story-Native-0.44-arm64-v8a-unsigned.apk "/mnt/c/Users/YOUR_WINDOWS_USER/Downloads/"
 ```
 
 Alternatively, on Linux use the same helper with `python3 android/device/sign_release.py --keystore "$HOME/AndroidSigning/laststory-release.p12"` after generating your external key with the same keytool arguments. Its default input is the aligned installer under `build/android/device/`.
 
-## C. Test and publish
+## Test and publish
+
+**Publish three files together** after testing. Attach the signed APK, its generated `.apk.sha256` file and the matching `LastStory-Android-0.44-Source.zip`. Keep the unsigned APK, the combined release kit and the kit’s input checksums out of the public release. Signing changes the APK checksum.
+
+The application ID is `org.laststory.nativeport.wiikit.portable` and the version code is **46**.
 
 1. Keep 0.43 installed. Back up saves in **Manage saves** before switching. Install the signed 0.44 APK alongside it, import your own supported US RVZ and allow a full compile. A new Android package has separate private storage and its own cache key.
 2. Restore a backup in 0.44 and load it through regular **Play**. Test touch, handheld controls, pause, sound, shader preparation and longer gameplay. Check cancellation and retry during import. Close and relaunch to confirm the installed library is reused. Retain the old app until progress is verified.
 3. Test an update with the same signing key before distributing later builds. Increase the version code each time. For direct APK distribution retain this signing identity. Review signing arrangements separately before using an app store.
-4. Publish the signed installer, its signed checksum and matching complete source archive **together**. Include all notices, the unmodified libiconv tarball, lock file and build scripts. If you make changes, prepare a new source archive from the exact release commit and document the modifications. Keep the source available while offering the binary.
+4. Check that the source ZIP includes all notices, the unmodified libiconv tarball, lock file and build scripts. If you make changes, prepare a new source archive from the exact release commit and document the modifications. Keep the source available while offering the binary.
 5. Exclude all private keys, game inputs, compiled game outputs, personal logs, captures, saves, tool caches and unsigned or debug installers from the repository. Review existing history before making a private repository public.
 
 [Android app signing](https://developer.android.com/studio/publish/app-signing) · [apksigner](https://developer.android.com/tools/apksigner) · [zipalign](https://developer.android.com/tools/zipalign) · [Distribution notes](DISTRIBUTION.md)

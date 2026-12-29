@@ -97,6 +97,7 @@ This source snapshot uses [laststory-native at `6d0d6e5`](https://github.com/the
 
 The 0.44 installer builds directly from this repository with standard Android development tools and pinned third-party packages. A prior APK and a game dump are unnecessary. The player supplies the game when using the installed app.
 
+- [Sign the supplied 0.44 APK on Windows](SIGNING.md#portable-signing-on-windows). Put [the portable signer](Sign-LastStory-0.44.cmd) beside the unsigned APK and double-click it. It downloads and verifies its own tools.
 - [Build and sign the ARM64 installer](SIGNING.md). On Linux x86-64 or Ubuntu under WSL2, prepare the SDK and run `python3 android/device/build_device.py`. Sign the resulting aligned APK with your own key. Release signing is separate from compilation.
 - [On-device compiler](android/device/README.md#rebuilding-the-preview). All project-specific code, including the Java compiler driver, native launcher and 32 link objects, builds from source. The installer bundles [pinned LLVM and Python tools](android/device/toolchain/README.md) so the phone can compile offline.
 - [Run the host and renderer tests](android/device/README.md#verification). Start with `bash android/tests/source.sh`. The optional ARM64 test runs the packaged translator, compiler and linker on a synthetic example.

@@ -1,0 +1,38 @@
+name: Android source and installer checks
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    name: Android ARM64 / ${{ matrix.edition }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [device, hybrid]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Android tools
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          sudo apt-get update
+          sudo apt-get install -y ninja-build cmake
+      - name: Test importer, compiler, cache, saves and benchmarks
+        if: matrix.edition == 'device'
+        run: bash android/tests/source.sh
+      - name: Build unsigned on-device compiler edition and verify inventory
+        if: matrix.edition == 'device'
+        run: python3 android/device/build_device.py
+      - name: Build and verify the separate hybrid diagnostic
+        if: matrix.edition == 'hybrid'
+        run: bash android/tests/public.sh
