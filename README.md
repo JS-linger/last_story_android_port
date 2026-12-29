@@ -85,11 +85,11 @@ Android 0.43 includes all three changes. Each slow-motion loop pairs two develop
 
 **Sword.** Watch the bright edge of the blade. On the left, it jumps up and then barely moves for a frame. On the right, it rises more evenly.
 
-![The blade rises in abrupt steps with baseline interpolation and more evenly with the fixes included in 0.43.](docs/smooth-60/sword.webp)
+![The blade rises in abrupt steps with baseline interpolation and more evenly with the fixes included in 0.43.](docs/smooth-60/sword-interpolation-0.43.webp)
 
 **Hilt.** On the left, the fingers lift clear of the hilt on alternate frames. On the right, the hand stays on the grip.
 
-![The hand lifts off the hilt with baseline interpolation and stays on it with the fixes included in 0.43.](docs/smooth-60/hilt.webp)
+![The hand lifts off the hilt with baseline interpolation and stays on it with the fixes included in 0.43.](docs/smooth-60/hilt-interpolation-0.43.webp)
 
 Some errors also appeared in the [PC revision used for this port](https://github.com/thebradshaw/laststory-native/tree/6d0d6e52b1106e3023b72117ee125711361c5a50). In one [synthetic fast-motion test](android/device/MOTION-032.md), all 48 midpoint positions in that revision missed their targets by more than 0.6 internal pixels. Android 0.32 brought all 48 within tolerance. Other fixes addressed regressions introduced during Android development.
 
