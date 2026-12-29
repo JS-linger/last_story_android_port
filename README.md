@@ -4,11 +4,13 @@
 
 **Unofficial Android preview · 0.44 · ARM64** · Work in progress. Expect bugs and unfinished features.
 
-Android port and additional engineering by [JS-linger](https://github.com/JS-linger).
+Android port, renderer improvements and frame pacing by [JS-linger](https://github.com/JS-linger).
 
 Run *The Last Story* natively on an Android phone or handheld. The app compiles the game on your device. Setup and play work offline without a PC.
 
 **You need your own US Wii copy of the game.** Neither the APK nor the source ZIP includes the game, its assets or a precompiled translation of its executable.
+
+**[Download the signed APK (0.44 · ARM64)](https://github.com/JS-linger/last_story_android_port/releases/download/v0.44/The-Last-Story-Native-0.44-arm64-v8a.apk)** · [Release notes and checksum](https://github.com/JS-linger/last_story_android_port/releases/tag/v0.44)
 
 [Smooth 60](#smooth-60) · [Getting started](#getting-started) · [Device testing](#device-testing) · [Controls and saves](#controls-and-saves) · [Developer guide](#developer-guide)
 
@@ -22,7 +24,9 @@ Modified for Android on 29 December 2026. Distributed under [GNU GPL v3](LICENSE
 
 ## Smooth 60
 
-Smooth 60 keeps the game at **30 updates per second** and draws an extra frame between updates to target **60 FPS**. The renderer estimates where each moving part should be. If the sword moves ahead of the hand, the grip appears to shake.
+Smooth 60 builds on the PC renderer’s frame interpolation. It keeps the game at **30 updates per second** and draws an extra frame between updates to target **60 FPS**.
+
+The Android port adds adaptive frame pacing and improves GPU scheduling to deliver frames more evenly. It also corrects how the renderer tracks fast movement, character joints and equipment. Several fixes address [interpolation errors present in the PC revision used for this port](android/device/MOTION-032.md).
 
 **Sword** — Follow the bright edge of the blade. It jumps and pauses on the left. On the right, it rises more evenly.
 
