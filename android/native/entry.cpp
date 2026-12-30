@@ -6,6 +6,7 @@
 #include "audio_output.h"
 #endif
 #include "graphics_options.h"
+#include "game_language.h"
 #include "motion.h"
 #include <filesystem>
 #include <fstream>
@@ -391,7 +392,7 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
     if (!benchmark && tls_refine_motion && (options & (1 << 20)))
         setenv("TLS_WEAPON_TRACE", "1", 1);
     else unsetenv("TLS_WEAPON_TRACE");
-    rt_log("Android 0.49.3: %s, direct uploads %s, FPS display %s, batching %s", cpu,
+    rt_log("Android 0.5.2: %s, direct uploads %s, FPS display %s, batching %s", cpu,
            options & 2 ? "requested" : "off", options & 4 ? "on" : "off", options & 16 ? "off" : "on");
 #endif
     // Always pass the selected NAND explicitly, including in a timing trial.
@@ -400,6 +401,9 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
         "--keys", (data / "keys.txt").string(), "--input", "pad",
         "--fullscreen", "--aspect", "16:9", "--vsync"};
 #if defined(TLS_PORTABLE) && defined(__ANDROID__)
+    // Benchmarks use a separate NAND and a repeatable English preset.
+    const int language = benchmark ? 0 : activity_options("gameLanguage", 0);
+    args.insert(args.end(), {"--language", tls_game_language(language)});
     graphics.configure(args);
     rt_log("graphics: %sx, %s, bloom %s%%, HQ shadows %d, grading %d, soft DOF %d, half rays %d%s%s%s",
            graphics.scale, graphics.mode(), graphics.bloom,
@@ -418,7 +422,7 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
     for (auto& arg : args) argv.push_back(arg.data());
     argv.push_back(nullptr);
 #if defined(TLS_PORTABLE) && defined(__ANDROID__)
-    if (!benchmark && tls_shadow_motion && tls_smooth49)
+    if (!benchmark && tls_shadow_motion && tls_smooth49 && activity_options("recordShadows", 0) == 1)
         rt_log("shadow replay: %s", tls_shadow_capture::start(private_dir.string()) ? "armed" : "unavailable");
     if (graphics.smooth && !(options & (64 | 128 | 512))) {
         const auto dir = private_dir / "trace15";
@@ -483,6 +487,12 @@ Java_org_laststory_nativeport_MainActivity_nativeBenchmarkPhase(JNIEnv*, jclass)
 }
 void tls_trace_picture(float x, float y);
 
+extern "C" JNIEXPORT void JNICALL
+Java_org_laststory_nativeport_MainActivity_nativeCadenceVote(JNIEnv*, jclass, jfloat hz) {
+    // A successful API call records the request, not the chosen mode.
+    tls_trace::high_rate_hint.store(hz >= 119.f && hz <= 122.f, std::memory_order_relaxed);
+    rt_log("perf: surface request %.3f Hz", double(hz));
+}
 extern "C" JNIEXPORT void JNICALL
 Java_org_laststory_nativeport_MainActivity_nativeTraceMark(JNIEnv*, jclass) {
     tls_trace::bookmark.store(true, std::memory_order_relaxed);

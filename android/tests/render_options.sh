@@ -11,6 +11,9 @@ done
 
 # This check requires the runtime headers staged by android/build.py.
 rt=build/android/stage/wiikit/runtime
+"${CXX:-c++}" -std=c++20 -O2 -UNDEBUG -Iandroid/native -I"$rt" \
+    android/tests/game_language.cpp "$rt/sysconf.cpp" -o "$out/game_language"
+"$out/game_language" "$out"
 "${CXX:-c++}" -std=c++20 -O3 -UNDEBUG -ffp-contract=off -Iandroid/native -I"$rt" \
     android/tests/draw_match.cpp -o "$out/draw_match"
 "$out/draw_match"

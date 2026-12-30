@@ -582,6 +582,206 @@ static void short_display_targets() {
     std::puts("PASS   0.21 short display targets, 60/90/120/144 Hz, mode changes, GPU stalls and rollback");
 }
 
+// Synthetic presentation timestamps. Keep the old guest/VI bounds, even
+// when the compositor temporarily predicts the measured non-NTSC rate.
+static void midpoint_headroom() {
+    for (bool enabled : {false, true}) {
+        TlsDisplayClock c;
+        predict(start, 8'333'333ns, 10ms);
+        c.init(display, surface, start, true, true, true, true, enabled, true);
+        auto feed = [&](int n, nanoseconds slack, unsigned depth) {
+            for (int i = 0; i < n; ++i) {
+                const auto now = std::max(start, c.due());
+                predict(now, 8'333'333ns, 10ms);
+                auto last = c.midpoint_lead();
+                c.gameplay(true);
+                c.begin(now, depth, false, now - slack, i % 2 == 0);
+                c.observe(16'482'000ns);
+                assert(abs(c.midpoint_lead() - last) <= 250us);
+                assert(c.midpoint_lead() >= 0ns && c.midpoint_lead() <= 16ms);
+            }
+        };
+        feed(150, 6ms, 2);
+        assert(c.steady() && !c.midpoint_lead().count());
+        feed(4, 0ns, 2);
+        assert(!c.midpoint_lead().count());
+        feed(300, 0ns, 2);
+        assert(c.midpoint_lead() == (enabled ? 16ms : 0ms));
+        feed(270, 0ns, 3);
+        assert(!c.midpoint_lead().count());
+        feed(160, 0ns, 1);
+        assert(c.midpoint_lead() == (enabled ? 16ms : 0ms));
+        feed(340, 14ms, 2);
+        assert(!c.midpoint_lead().count());
+        feed(60, 0ns, 2);
+        c.gameplay(false);
+        c.begin(c.due(), 1);
+        assert(!c.midpoint_lead().count());
+    }
+}
+static void drifting_panel() {
+    constexpr auto nominal = 8'333'333ns, fast = 8'238'514ns;
+    constexpr auto short_pair = 16'479'000ns;
+    for (int scenario = 0; scenario < 12; ++scenario) {
+        TlsDisplayClock c;
+        predict(start, nominal, 23ms);
+        c.init(display, surface, start, scenario != 8, true, true, true, true, true);
+        auto step = nominal;
+        auto deliver = [&](nanoseconds observed, bool field = true, bool cut = false) {
+            auto now = std::max(c.due(), start);
+            predict(now, step, 23ms);
+            c.gameplay(field);
+            c.begin(now, 2, cut);
+            if (observed.count()) c.observe(observed);
+        };
+        for (unsigned i = 1; i <= 160; ++i) {
+            deliver(scenario == 9 ? nominal * 2 : scenario == 10 && (i & 1) ? 0ns : short_pair);
+            assert(c.steady() == (i >= 120 && (scenario < 8 || scenario == 11)));
+        }
+        if (scenario == 11) {
+            auto origin = c.sampled_deadline();
+            const auto vi = c.guest_period();
+            for (int i = 0; i < 16; ++i) {
+                deliver(i & 1 ? 8'242'000ns : 24'726'000ns);
+                assert(c.steady() && c.sampled_deadline() == origin && c.guest_period() == vi);
+            }
+            deliver(32'968'000ns);
+            for (int i = 0; i < 60; ++i) { deliver(short_pair); assert(c.steady()); }
+            for (int i = 0; i < 24; ++i) deliver(32'968'000ns);
+            assert(!c.steady()); // Persistent loss of clean singles.
+            continue;
+        }
+        if (scenario >= 8) continue;
+        auto origin = c.sampled_deadline();
+        step = fast;
+        for (int i = 0; i < 38; ++i) {
+            auto prev = c.due();
+            deliver(short_pair);
+            const auto elapsed = c.guest_period().count() ? 2 * nominal : tick;
+            origin += elapsed - 2 * nominal;
+            assert(c.steady() && c.sampled_interval() == nominal && c.sampled_deadline() == origin);
+            assert(c.due() - prev == elapsed);
+        }
+        assert(c.guest_period().count() == 0 && c.matched() == 2 * nominal);
+        switch (scenario) {
+        case 0: deliver(short_pair, false); break;
+        case 1: deliver(short_pair, true, true); break;
+        case 2:
+            for (int i = 0; i < 8; ++i) deliver(nominal * 2);
+            break;
+        case 3:
+            for (int i = 0; i < 13; ++i) deliver(0ns);
+            break;
+        case 4:
+            step = 11'111'111ns;
+            for (int i = 0; i < 38; ++i) deliver(short_pair);
+            break;
+        case 5: c.begin(c.due() + 80ms, 2); break;
+        case 6:
+            fail = true;
+            for (int i = 0; i < 38; ++i) deliver(short_pair);
+            fail = false;
+            break;
+        case 7: c.init(display, surface, c.due()); break;
+        }
+        assert(!c.steady());
+    }
+    std::puts("PASS   0.5 drift detection, stable submission grid, VI independence and reset");
+}
+
+// A 30 Hz producer supplies each pair together. Change the compositor
+// estimate independently of the recorded screen intervals for ten minutes.
+// The producer advances on the published VI period, never on presenter due().
+static void accumulated_drift() {
+    for (auto nominal : {8'333'333ns, 8'350'000ns}) {
+        for (bool enabled : {false, true}) {
+            TlsDisplayClock c;
+            predict(start, nominal, 10ms);
+            c.init(display, surface, start, true, true, true, true, enabled, true);
+            for (int i = 0; i < 150; ++i) {
+                const auto now = std::max(start, c.due());
+                predict(now, nominal, 10ms);
+                c.gameplay(true);
+                c.begin(now, 2);
+                c.observe(16'482'000ns);
+            }
+            assert(c.steady());
+            const auto base = c.due();
+            auto producer = base;
+            Time arrival{};
+            int fallback = 0;
+            for (int i = 0; i < 36'000; ++i) {
+                const bool mid = (i & 1) == 0;
+                if (mid) arrival = producer - 6ms;
+                const auto due = c.due();
+                predict(due, i % 120 < 30 ? 8'241'000ns : nominal, 10ms);
+                c.gameplay(true);
+                c.begin(due, mid ? 2 : 1, false, enabled ? arrival : Time{}, mid);
+                assert(c.steady() && c.matched() == 2 * nominal);
+                assert(c.submission() == due && c.midpoint_lead() == 0ns);
+                tls_vi::publish(c.guest_period());
+                const auto vi = tls_vi::period(tick);
+                assert(vi == tick || vi == 2 * nominal);
+                fallback += vi == tick;
+                producer += vi;
+                assert(c.due() == (enabled ? producer : base + 2 * nominal * (i + 1)));
+                c.observe(16'482'000ns);
+            }
+            assert(fallback > 8000 && fallback < 10000);
+            assert(abs(producer - (base + nominal * 72'000)) > 100ms);
+            tls_vi::publish({});
+        }
+    }
+    std::puts("PASS   0.5.2 ten-minute producer drift in both directions, VI fallback and rollback");
+}
+
+// Supply actual scan-out timestamps with a four-picture delay. Both
+// schedulers see the same producer and same regular/unusual intervals.
+// Only one has enough timestamp information to centre a display hint.
+static void measured_targets() {
+    constexpr auto tick = 8'241'000ns;
+    TlsDisplayClock centred, nominal;
+    predict(start, 8'333'333ns, 10'333'333ns);
+    for (auto* c : {&centred, &nominal})
+        c->init(display, surface, start, true, true, true, true, true, true);
+    unsigned aligned = 0, three = 0;
+    Time previous{}, lastSlot{};
+    for (int i = 0; i < 2400; ++i) {
+        auto now = std::max(centred.due(), start);
+        predict(now, 8'333'333ns, 10'333'333ns);
+        auto run = [&](TlsDisplayClock& clock) {
+            clock.gameplay(true);
+            return clock.begin(now, 2, false, now - 6ms, !(i & 1));
+        };
+        const auto raw = run(nominal);
+        const auto hint = run(centred);
+        assert(nominal.submission() == centred.submission());
+        assert(nominal.due() == centred.due() && nominal.guest_period() == centred.guest_period());
+        assert(hint >= now && hint <= now + 24ms && hint >= previous + 8ms);
+        assert(hint - raw == centred.cadence_shift() && abs(hint - raw) <= tick / 2);
+        if (centred.cadence_aligned()) {
+            ++aligned;
+            const auto slot = hint + tick / 2;
+            assert((slot - start) % tick == 0ns);
+            if (lastSlot != Time{}) {
+                assert(slot - lastSlot == tick * 2 || slot - lastSlot == tick * 3);
+                three += slot - lastSlot == tick * 3;
+            }
+            lastSlot = slot;
+        } else assert(i < 119);
+        previous = hint;
+        const auto display = start + tick * ((now - start) / tick - 8);
+        const auto interval = i % 89 == 0 ? 4 * tick : 2 * tick;
+        nominal.observe(interval);
+        centred.observe(interval, display);
+    }
+    assert(aligned > 2200 && three >= 48 && three <= 54);
+    centred.gameplay(true);
+    centred.begin(centred.due(), 2, true);
+    assert(!centred.cadence_aligned() && !centred.steady());
+    std::puts("PASS   0.5.1 measured display targets, independent VI and swap deadlines, bounded lead and reset");
+}
+
 int main() {
     fallback();
     for (int hz : {60, 90, 120, 144}) cadence(hz);
@@ -593,5 +793,9 @@ int main() {
     scene_transitions();
     late_midpoints();
     short_display_targets();
+    drifting_panel();
+    midpoint_headroom();
+    accumulated_drift();
+    measured_targets();
     std::puts("PASS   display pacing, 60/90/120/144 Hz, NTSC phase, stalls, EGL fallback and recovery");
 }

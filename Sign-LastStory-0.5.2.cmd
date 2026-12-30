@@ -20,14 +20,14 @@ exit /b %TLS_RESULT%
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $base = [IO.Path]::GetDirectoryName($env:TLS_SIGN_FILE)
-$name = 'The-Last-Story-Native-0.49.3-arm64-v8a'
+$name = 'The-Last-Story-Native-0.5.2-arm64-v8a'
 $unsigned = Join-Path $base "$name-unsigned.apk"
 $signed = Join-Path $base "$name.apk"
 $checksum = "$signed.sha256"
 $keyDir = Join-Path $env:USERPROFILE 'AndroidSigning'
 $key = Join-Path $keyDir 'laststory-release.p12'
 $pin = Join-Path $keyDir 'laststory-release.cert.sha256'
-$expected = 'ff06fe29eb160905fc4b919efdec2060a9052b1e22a70336b0dbd9ffbfd183eb'
+$expected = 'ad37fc89fe12e69f859631d1e4b8361129fb1e72dc1a5be1e1af477de71d04f0'
 $releaseCert = '996eccf9603e0b500fce12c13b0af3b33edda13cb2fc56892038ce415e9556a7' # Public certificate of v0.44
 $work = $null
 
@@ -65,7 +65,7 @@ function Write-NewText($file, $text) {
 }
 
 try {
-    Write-Host 'The Last Story Native 0.49.3  |  Sign the release APK' -ForegroundColor Cyan
+    Write-Host 'The Last Story Native 0.5.2  |  Sign the release APK' -ForegroundColor Cyan
     if (-not [Environment]::Is64BitOperatingSystem) { throw 'Use 64-bit Windows.' }
     if (-not [IO.File]::Exists($unsigned)) {
         throw "Put this script in the same folder as $name-unsigned.apk and try again."
@@ -79,12 +79,12 @@ try {
     if ([IO.File]::Exists($pin) -and [IO.File]::ReadAllText($pin).Trim() -ne $releaseCert) {
         throw 'The saved certificate differs from the public 0.44 release. Check your original backup.'
     }
-    $work = Join-Path ([IO.Path]::GetTempPath()) ('TLS047-' + [Guid]::NewGuid().ToString('N'))
+    $work = Join-Path ([IO.Path]::GetTempPath()) ('TLS052-' + [Guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($work)
     $apk = Join-Path $work 'unsigned.apk'
     [IO.File]::Copy($unsigned, $apk, $false)
     Assert-Hash $apk $expected
-    Write-Host 'Original 0.49.3 APK verified.'
+    Write-Host 'Original 0.5.2 APK verified.'
     Write-Host "Using the existing 0.44 release key at $key"
     Write-Host 'Portable tools download about 103 MiB. They are removed when finished.'
     Write-Host 'Google Android SDK licence terms at https://developer.android.com/studio#terms'
@@ -105,7 +105,7 @@ try {
     & $align -c -P 16 4 $apk
     if ($LASTEXITCODE -ne 0) { throw 'Unsigned APK alignment check failed.' }
 
-    Write-Host 'Enter the signing key password to sign 0.49.3.'
+    Write-Host 'Enter the signing key password to sign 0.5.2.'
     & $java '-Duser.language=en' -jar $jar sign --ks $key --ks-key-alias laststory --v4-signing-enabled false --out $candidate $apk
     if ($LASTEXITCODE -ne 0) { throw "Signing failed. Check the password and alias laststory. Your key remains at $key." }
 
@@ -122,7 +122,7 @@ try {
     }
     $cert = $Matches[1].ToLowerInvariant()
     if ($cert -ne $releaseCert) {
-        throw 'This key cannot update the public 0.44 through 0.47 app. Restore the original release key.'
+        throw 'This key cannot update the existing 0.44 through 0.5.1 app. Restore the original release key.'
     }
     if (Test-Path -LiteralPath $pin) {
         if ([IO.File]::ReadAllText($pin).Trim() -ne $cert) { throw 'The signing certificate has changed. Restore the original key.' }

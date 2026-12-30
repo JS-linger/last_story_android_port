@@ -16,7 +16,7 @@ public final class BenchmarkSuiteTest {
             if (!plan.record(i, "Complete", result, "done") || !result.moved || result.cost <= 0 ||
                     !result.text.contains("worst 33.3 ms") || !result.event.equals("00000085"))
                 throw new AssertionError(result.text);
-            String metadata = "version=0.49.3\naudio_mode=1\ncpu=device-wiikit\nllvm=21.1.8\noptimisation=O1\n" +
+            String metadata = "version=0.5.2\naudio_mode=1\ncpu=device-wiikit\nllvm=21.1.8\noptimisation=O1\n" +
                     "code_bytes=61215840\ncode_age_s=600\nprepared_sources=97\npass=" + i +
                     "\nresult=Complete\neligible=true\nperformance=" +
                     BenchmarkPlan.performance(i) + "\ngraphics=" + BenchmarkPlan.graphics(i) + "\n";

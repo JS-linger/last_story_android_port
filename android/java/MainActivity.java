@@ -30,6 +30,7 @@ import org.libsdl.app.SDLSurface;
 // SDL owns the surface and gamepad. Keep the report readable even if EGL fails.
 public final class MainActivity extends SDLActivity {
     static final String AUDIO_MODE = "audioMode";
+    static final String GAME_LANGUAGE = "gameLanguage";
     static final String UNDUB = "undub";
     static final String HD_TEXTURES = "hdTextures";
     private SaveArchive saveLock;
@@ -97,6 +98,7 @@ public final class MainActivity extends SDLActivity {
     private static native int nativeColorMode(int mode);
     private static native void nativeTracePoint(float x, float y);
     private static native void nativeTraceMark();
+    private static native void nativeCadenceVote(float rate);
     private static native String nativeTraceReport();
     private static final String[] COLOR_MODES = {"Original", "Precise", "Highlights"};
     private String lastSample = "";
@@ -177,7 +179,7 @@ public final class MainActivity extends SDLActivity {
         body.setGravity(Gravity.CENTER_VERTICAL);
         body.setPadding(dp(36), dp(22), dp(36), dp(22));
         scroll.addView(body);
-        label(body, 12, 0xff7ddbc8, "THE LAST STORY    /    NATIVE    +    ANDROID     " + (getPackageName().endsWith(".portable") ? "0.49.3" : "0.1"))
+        label(body, 12, 0xff7ddbc8, "THE LAST STORY    /    NATIVE    +    ANDROID     " + (getPackageName().endsWith(".portable") ? "0.5.2" : "0.1"))
                 .setLetterSpacing(0.10f);
         status = label(body, 26, 0xfff6f2e8, "Checking runtime…");
         status.setTypeface(Typeface.DEFAULT_BOLD);
@@ -213,6 +215,20 @@ public final class MainActivity extends SDLActivity {
         addContentView(scroll, new ViewGroup.LayoutParams(-1, -1));
     }
 
+    // Fixed-source 60 can restrict the compositor to alternate latches.
+    // Permit the intervening refresh only on a compatible 120 Hz surface.
+    // This does not ask the renderer to produce 120 pictures per second.
+    private Runnable renewRate;
+    private boolean steadyRate;
+    public void preferSteadyRate() {
+        if (Build.VERSION.SDK_INT < 31) return;
+        runOnUiThread(() -> {
+            if (steadyRate || isFinishing() || isDestroyed() || !playSession) return;
+            steadyRate = true;
+            if (renewRate != null) renewRate.run();
+        });
+    }
+
     @Override protected SDLSurface createSDLSurface(Context context) {
         // Match TlsGraphicsOptions::decode and the launcher's inverted pacing bit.
         final boolean smooth = (graphicsOptions() & (8 | 1024)) == 8;
@@ -223,15 +239,35 @@ public final class MainActivity extends SDLActivity {
         // Vote on the game surface when SDL starts rendering or recreates it.
         // Android can choose any compatible multiple and retain its power policy.
         return new SDLSurface(context) {
+            private float compatibleRate() {
+                android.view.Display display = getDisplay();
+                if (display == null) return 0f;
+                android.view.Display.Mode current = display.getMode();
+                float rate = current.getRefreshRate();
+                if (rate >= 119f && rate <= 122f) return rate;
+                for (android.view.Display.Mode mode : display.getSupportedModes()) {
+                    float hz = mode.getRefreshRate();
+                    if (hz >= 119f && hz <= 122f &&
+                            mode.getPhysicalWidth() == current.getPhysicalWidth() &&
+                            mode.getPhysicalHeight() == current.getPhysicalHeight()) return hz;
+                }
+                return 0f;
+            }
+
             private void vote(float rate) {
                 Surface surface = getNativeSurface();
                 if (surface == null || !surface.isValid()) return;
                 try {
+                    if (rate > 0 && steadyRate) {
+                        float compatible = compatibleRate();
+                        if (compatible > 0) rate = compatible;
+                    }
                     if (Build.VERSION.SDK_INT >= 31)
                         surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
                                 Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS);
                     else
                         surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+                    if (steadyRate) nativeCadenceVote(rate);
                 } catch (RuntimeException error) {
                     android.util.Log.w("TLS", "Display frame rate hint unavailable", error);
                 }
@@ -239,10 +275,12 @@ public final class MainActivity extends SDLActivity {
 
             @Override public void handleResume() {
                 super.handleResume();
-                vote(60000f / 1001f);
+                renewRate = () -> vote(60000f / 1001f);
+                renewRate.run();
             }
 
             @Override public void handlePause() {
+                renewRate = null;
                 vote(0f);
                 super.handlePause();
             }
@@ -486,6 +524,14 @@ public final class MainActivity extends SDLActivity {
         if (!BuildVariant.DEVICE) return 2;
         int mode = getIntent().getIntExtra(AUDIO_MODE, 0);
         return mode >= 0 && mode <= 2 ? mode : 0;
+    }
+
+    public int gameLanguage() {
+        return getIntent().getIntExtra(GAME_LANGUAGE, 0);
+    }
+
+    public int recordShadows() {
+        return getIntent().getBooleanExtra("recordShadows", false) ? 1 : 0;
     }
 
     public int performanceOptions() {

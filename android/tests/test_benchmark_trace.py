@@ -68,6 +68,15 @@ class BenchmarkTraceTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             bench.split(self.src, self.out)
 
+    def test_extended_cadence_preset(self):
+        parts = fixture(2)
+        key = "pass2/metadata.txt"
+        parts[key] = parts[key].replace(b"0.20", b"0.5.2").replace(b"16387", b"131075") + b"prepared_sources=97\n"
+        ring = parts["pass2/frames.bin"]
+        struct.pack_into("<I", ring, 32, 131075)
+        ring[48:64] = b"EV22\0\0\0\0C051M052"
+        self.assertIn("fixture", bench.inspect(parts, 2))
+
     def test_fallback_only_gameplay(self):
         parts = fixture(1)
         key = "pass1/metadata.txt"

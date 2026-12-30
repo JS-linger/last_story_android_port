@@ -263,6 +263,55 @@ class TraceTests(unittest.TestCase):
         for part in ("0.21 pacing", "1 targets extended", "1 missing display", "no presentation for 1"):
             self.assertIn(part, summary)
 
+    def test_cadence_fields(self):
+        packed = (1 << 63) | (80 << 56) | ((8_000_000 - 1_337_000) << 32) | 16_480_555
+        data = capture({1: {"intervalNs": packed, "fallback": 81 << 24}}, version=2)
+        data[48:52] = b"EV22"
+        old, *_ = trace.frames(data)
+        self.assertEqual(old[0]["intervalNs"], packed)
+        data[56:60] = b"C051"
+        rows, *_ = trace.frames(data)
+        row = rows[0]
+        self.assertEqual((row["intervalNs"], row["targetShiftNs"], row["cushionUs"], row["highRateHint"]),
+                         (16_480_555, -1_337_000, 10_000, True))
+        trace.measure(rows)
+        self.assertIn("Display targets · 1 aligned · Peak buffer 10.00 ms", trace.report(rows, [])[0])
+
+    def test_extended_cadence_fields(self):
+        # At the 16 ms cap the original lead saturates at 127. Bit 31
+        # distinguishes that case from 15.875 ms without changing the vote.
+        packed = (127 << 56) | (8_133_780 << 32)
+        data = capture({
+            1: {"intervalNs": packed | (1 << 63) | 500_000_000, "fallback": 81 << 24},
+            2: {"intervalNs": packed | (1 << 31) | 16_480_555, "fallback": 81 << 24},
+            3: {"intervalNs": packed | (1 << 63) | (3 << 30), "fallback": 81 << 24},
+            4: {"intervalNs": (1 << 30) | 8_241_000, "fallback": 81 << 24},
+        }, version=2)
+        data[48:60] = b"EV22HOLDC051"
+        old, *_ = trace.frames(data)
+        self.assertNotIn("viFallback", old[2])
+        self.assertEqual(old[2]["intervalNs"], 3 << 30)
+        data[60:64] = b"M052"
+        rows, *_ = trace.frames(data)
+        self.assertEqual([(r["intervalNs"], r["cushionUs"], r["targetShiftNs"], r["highRateHint"],
+                           r["viFallback"], r["guestFlags"]) for r in rows], [
+            (500_000_000, 15_875, 133_780, True, False, 81),
+            (16_480_555, 16_000, 133_780, False, False, 81),
+            (0, 16_000, 133_780, True, True, 81),
+            (8_241_000, 0, None, False, True, 81)])
+        with tempfile.TemporaryDirectory() as temp:
+            src, out = Path(temp) / "trace.zip", Path(temp) / "out"
+            with ZipFile(src, "w", ZIP_DEFLATED) as z:
+                z.writestr("metadata.txt", "version=0.5.2\n")
+                z.writestr("frames.bin", data)
+            summary = trace.analyze(src, out)
+            self.assertIn("TLS 0.5.2", summary)
+            self.assertIn("Guest VI fallback during compensation · 2 of 4 pictures", summary)
+            self.assertIn("Peak buffer 16.00 ms · High-rate request active on 2 pictures", summary)
+            events = json.loads((out / "trace.json").read_text())["traceEvents"]
+            self.assertEqual([e["args"]["viFallback"] for e in events if e["name"] == "Enqueue"],
+                             [False, False, True, True])
+
     def test_event_samples(self):
         def event(i, flags=0, event_id=0):
             return {"links": ((event_id & 65535) << 16) | 1,
@@ -271,10 +320,10 @@ class TraceTests(unittest.TestCase):
                     "displayNs": 20_000_000 + (i + int(i >= 4)) * 16_666_667}
         seq = 0x89abcdef
         active = trace.CINEMATIC | trace.FOREGROUND
-        data = capture({1: event(1, trace.FIELD_MODE), 2: event(2, active, seq),
+        data = capture({1: event(1, trace.FIELD_MODE | trace.STEADY_CLOCK), 2: event(2, active, seq),
                         3: event(3, active | trace.ELIGIBLE, seq),
                         4: dict(event(4, active | trace.ACCELERATED, seq), rendererUs=(0x80006400 << 32) | 999),
-                        5: event(5, active, seq), 6: event(6, trace.FIELD_MODE),
+                        5: event(5, active, seq), 6: event(6, trace.FIELD_MODE | trace.STEADY_CLOCK),
                         7: dict(event(7, active, seq), segment=2), 8: dict(event(8), segment=2)}, version=2)
         # The same bits in a legacy capture remain full-width counters.
         old, *_ = trace.frames(data)
@@ -291,6 +340,7 @@ class TraceTests(unittest.TestCase):
         self.assertEqual([r["guestEdge"] for r in rows], ["", "Event start", "", "Fast-forward start",
                                                            "Fast-forward end", "Event end", "", "Event end"])
         info, _ = trace.report(rows, [])
+        self.assertIn("Drift compensation · 2 pictures", info)
         for part in ("Event 89ABCDEF", "Fast-forward · Known intervals 1 · 1 over 25 ms",
                      "Fast-forward start (1) ±250 ms · Known intervals 5 · 1 over 25 ms",
                      "Pictures with streamed texture uploads 1", "Links 8"):

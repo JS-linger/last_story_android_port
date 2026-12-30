@@ -708,7 +708,8 @@ void swap_frame(PPCContext& c) {
 #ifdef TLS_STATIC_GAME
     // Sample once at the same game-thread boundary as the benchmark.
     // No input injection or changes to guest state in normal play.
-    const bool tracing = tls_trace::activity_enabled.load(std::memory_order_relaxed);
+    const bool tracing = tls_trace::activity_enabled.load(std::memory_order_relaxed) ||
+                         tls_trace::cadence_sampling.load(std::memory_order_relaxed);
     if (tls_bench::active || tracing) {
         const auto field = tls_bench::read_field();
         const auto ev = tls_bench::read_event(ld32(kSda - 0x6180));

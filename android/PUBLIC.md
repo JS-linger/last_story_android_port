@@ -1,6 +1,6 @@
 # Optional hybrid preview and private variants
 
-For the main [0.49.3 on-device edition](device/README.md), use the [release build and signing guide](../SIGNING.md). This developer guide covers the private desktop-compiled variant and the separate hybrid preview. Each player can build a personal static APK locally with `python3 android/build.py --rvz "/path/to/your-game.rvz" --jobs 4`. Keep the output local. Review a fresh source tree with the [repository checklist](#files-to-exclude). Verify the source suite before building anything for distribution.
+For the main [0.5.2 on-device edition](device/README.md), use the [release build and signing guide](../SIGNING.md). This developer guide covers the private desktop-compiled variant and the separate hybrid preview. Each player can build a personal static APK locally with `python3 android/build.py --rvz "/path/to/your-game.rvz" --jobs 4`. Keep the output local. Review a fresh source tree with the [repository checklist](#files-to-exclude). Verify the source suite before building anything for distribution.
 
 The Android preview is an unofficial, offline ARM64 application. It reads an original US Wii image of The Last Story (SLSEXJ) chosen by the player. The APK contains the runtime, importer, a small synthetic diagnostic and original launcher artwork. It uses the hybrid CPU path. Private static builds contain translated code from the player's disc and must stay private.
 

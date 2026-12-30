@@ -24,6 +24,28 @@ uint64_t cpu_ns(clockid_t which) {
     return uint64_t(t.tv_sec) * 1000000000ull + uint64_t(t.tv_nsec);
 }
 
+#ifdef __ANDROID__
+// Only on the renderer's once-per-second report path. Never enter Java
+// while presenting a frame or holding the presenter's queue lock.
+void prefer_steady_rate() {
+    auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    if (!env) return;
+    if (env->PushLocalFrame(4) < 0) {
+        env->ExceptionClear();
+        return;
+    }
+    auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    auto cls = activity ? env->GetObjectClass(activity) : nullptr;
+    auto method = cls ? env->GetMethodID(cls, "preferSteadyRate", "()V") : nullptr;
+    if (method) env->CallVoidMethod(activity, method);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        rt_log("perf: display hint unavailable");
+    }
+    env->PopLocalFrame(nullptr);
+}
+#endif
+
 void update_overlay(double fps, double shown, const TlsOutputStats& output,
                     double render_ms, const char* stage, double stage_ms, const char* path) {
 #ifdef __ANDROID__
@@ -176,6 +198,18 @@ void TlsFramePerf::report(double seconds, uint64_t frames, uint64_t total_draws,
             rt_log("perf: sync | matched %.3f Hz | prepared %llu | consecutive skips %llu",
                    output.matched_hz, (unsigned long long)output.prepared,
                    (unsigned long long)output.consecutive_skips);
+    }
+    if (output.steady_frames) {
+        rt_log("perf: steady %llu pictures", (unsigned long long)output.steady_frames);
+        rt_log("perf: aligned %llu pictures lead %u us",
+               (unsigned long long)output.aligned_frames, output.peak_cushion_us);
+#ifdef __ANDROID__
+        if (!rate_requested && output.midpoint_pacing && output.steady_hold && !output.gaps && !output.cuts &&
+            !output.thread_drops && !output.behind) {
+            rate_requested = true;
+            prefer_steady_rate();
+        }
+#endif
     }
     update_overlay(fps, shown, output, render_ms, labels[peak], part(peak), path);
     steps.fill(0);

@@ -25,8 +25,9 @@ struct TlsOutputStats {
     TlsDisplaySample scanout{};
     double refresh_hz = 0;
     uint64_t thread_drops = 0, prepared = 0, consecutive_skips = 0;
-    bool adaptive = false, pair_pacing = false;
-    uint64_t spaced = 0, recovered = 0;
+    bool adaptive = false, pair_pacing = false, steady_hold = false;
+    uint64_t spaced = 0, recovered = 0, steady_frames = 0, aligned_frames = 0;
+    unsigned peak_cushion_us = 0;
     bool gpu_pacing = false, high_priority = false, transitions = false, midpoint_pacing = false;
     bool protect_targets = false;
     uint64_t early_flushes = 0, pressure_skips = 0, fence_checks = 0, fence_pending = 0;
@@ -76,6 +77,7 @@ struct TlsFramePerf {
                 const TlsOutputStats& output, const TlsGpuQueue::Stats& gpu);
 
 private:
+    bool rate_requested = false;
     uint64_t legacy = 0, restartGroups = 0, fallback = 0;
     uint64_t draws = 0, links = 0, pieces = 0, calls = 0, idle, queued, app_cpu, render_cpu;
 };

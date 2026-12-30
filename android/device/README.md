@@ -1,13 +1,13 @@
-# The Last Story Native 0.49.3 · Android
+# The Last Story Native 0.5.2 · Android
 
-This is the first full Android release. It compiles the US Wii game on your device and includes the [Smooth 60 shadow fix](#character-shadows) confirmed on the AYN Odin 3.
+[Version 0.5.2](PACING052.md) refines camera motion in Smooth 60 and adds a game language setting. It compiles the US Wii game on your device and includes the [Smooth 60 shadow fix](#character-shadows) confirmed on the AYN Odin 3.
 
 ## Installation
 
 ### Update in place
 
 1. Save in the game and return to the launcher. Keep the installed app and its data. You can [back up your saves](../SAVES.md) before updating.
-2. Install `The-Last-Story-Native-0.49.3-arm64-v8a.apk` over the existing app. The update requires the same app ID (`org.laststory.nativeport.wiikit.portable`) and signing certificate. This includes the public builds from 0.44 onwards and compatible test updates. If you already have the signed 0.49.3 build with version code **54**, you can keep it.
+2. Install `The-Last-Story-Native-0.5.2-arm64-v8a.apk` over the existing app. The update requires the same app ID (`org.laststory.nativeport.wiikit.portable`) and signing certificate. This includes the public builds from 0.44 onwards and compatible test updates. If you already have the signed 0.5.2 build with version code **58**, you can keep it.
 3. Open the launcher and wait for **Play**. Your saves and settings carry over. Leave at least 512 MiB free for the compiler check. The launcher can relink [cached ARM64 code](#arm64-cache) or rebuild from the existing import if the cache is missing or invalid. Skip **Recompile on device** for a routine update.
 
 A separate test app with a different package ID has its own storage. Use the [save transfer guide](../SAVES.md) to move progress to the public edition.
@@ -18,10 +18,14 @@ A separate test app with a different package ID has its own storage. Use the [sa
 2. Tap **Choose RVZ** and select your own unmodified US Wii game (disc ID `SLSEXJ`). Keep the launcher open during extraction and compilation.
 3. Once **Play** is available, choose **Settings → Graphics → 1080p+ / 60 → Save** for the 3× Smooth 60 preset, then tap **Play**.
 
+### Game language
+
+Open **Settings → Game language**, select **English**, **Français** or **Español** and choose **Save**. The next launch uses that setting for game text. You can switch back to English the same way without importing again.
+
 ### Optional voices and textures
 
-- **Japanese voices**. English is the default. After game import, select **Settings → Japanese voices · Experimental → Choose folder** and import your [UNDUB v1.2 patch or prepared PC folder](../undub/README.md). Allow an extra 2.5 GB for the installed patch. Switching languages keeps your saves and requires no recompilation.
-- **HD textures**. Open **Settings → HD textures · Experimental → Choose folder** and select your [extracted Dolphin DDS pack](../README.md#hd-texture-packs). Allow space for a private copy. Start **Play**, then return to **Settings → Advanced → Last performance** to check for **HD textures · In use**.
+- **Japanese voices**. English voices are the default. After game import, select **Settings → Japanese voices → Choose folder** and import your [UNDUB v1.2 patch or prepared PC folder](../undub/README.md). Allow an extra 2.5 GB for the installed patch. Switching voices keeps your saves and requires no recompilation.
+- **HD textures**. Open **Settings → HD textures → Choose folder** and select your [extracted Dolphin DDS pack](../README.md#hd-texture-packs). Allow space for a private copy. Start **Play**, then return to **Settings → Advanced → Last performance** to check for **HD textures · In use**.
 
 ## Character shadows
 
@@ -29,7 +33,7 @@ Previously, the camera and equipment could move halfway between game updates whi
 
 Use **Smooth 60** and leave **Improved motion interpolation**, **Interpolate character shadows** and **Interpolation refinements** on under **Settings → Advanced → Performance**. The separate **HQ shadows** graphics option controls shadow quality. The fix also works with it off.
 
-If a shadow still vibrates, use normal **Play** with the shadow in view for a few seconds. Pause, select **Return to launcher → End session**, then open **Settings → Advanced → Save shadow replay → Save ZIP** before playing again. The app keeps up to 48 recent updates locally. The ZIP contains numerical drawing and motion data and excludes images, audio and saves. You decide whether to share it.
+For a vibrating shadow, select **Settings → Advanced → Shadow replay → Play and record**. Move with the shadow in view, then select **Return to launcher → End session**. Return to **Shadow replay → Save ZIP**. The recorder keeps up to 48 updates locally and runs only for that session. The export contains numerical drawing and motion data. It excludes images, audio, game files and saves.
 
 ## Audio
 
@@ -92,7 +96,7 @@ Use Linux x86-64 or WSL2, Python 3.12+, Git, JDK 21, CMake, Ninja, GNU Make, dpk
 python3 android/device/build_device.py
 ```
 
-The builder writes an aligned, unsigned `build/android/device/The-Last-Story-Native-0.49.3-arm64-v8a-unsigned.apk`. No APK, translated gameplay code or disc image enters the build. The launcher compiles Java sources from `android/java/` and `android/device/java/`. The declarations in `android/device/stubs/` are only for other developer variants.
+The builder writes an aligned, unsigned `build/android/device/The-Last-Story-Native-0.5.2-arm64-v8a-unsigned.apk`. No APK, translated gameplay code or disc image enters the build. The launcher compiles Java sources from `android/java/` and `android/device/java/`. The declarations in `android/device/stubs/` are only for other developer variants.
 
 The native build stages WiiKit, applies the runtime patches, builds SDL, the RVZ importer and a synthetic four-instruction diagnostic, and compiles all 32 C++ objects used for on-device linking. It builds the [Python launcher](bridge/generator.c) and GNU libiconv from source. The [dependency stage](toolchain/README.md) verifies third-party packages and prepares the CPython 3.14.5 standard library, LLVM and related libraries. Clang 21.1.8 still uses `-O1` for translated gameplay. Only the Android device creates the player's library during normal use.
 

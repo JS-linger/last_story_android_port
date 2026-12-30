@@ -62,6 +62,8 @@ static std::vector<Pass> load(const char* file) {
         std::memcmp(h.magic, "TLSFRM15", 8) || (h.version != 1 && h.version != 2) || h.header_bytes != sizeof(Header) ||
         h.stride != sizeof(Picture) || h.slots != capacity || !h.last || h.last > (1ull << 60))
         throw std::runtime_error("Expected 0.15 through 0.41 frames.bin from gameplay_trace.py");
+    const bool cadence = h.version == 2 && !std::memcmp(h.reserved, "EV22", 4) &&
+                         !std::memcmp(h.reserved + 8, "C051", 4);
     std::vector<Pass> passes;
     uint64_t previous_time = 0;
     for (uint64_t i = h.last > capacity ? h.last - capacity + 1 : 1; i <= h.last; ++i) {
@@ -81,6 +83,9 @@ static std::vector<Pass> load(const char* file) {
         if (passes.empty() || passes.back().back().segment != p.segment || passes.back().back().id + 1 != i)
             passes.emplace_back();
         passes.back().push_back(p);
+        if (!cadence) passes.back().back().observed &= 0xffffffff;
+        else if (abs(cadence_offset(p)) > Ns(4'200'000))
+            throw std::runtime_error("Invalid target offset");
     }
     if (passes.empty()) throw std::runtime_error("No complete records");
     return passes;
@@ -133,7 +138,9 @@ static void verify(const Pass& pass, Counts& tally) {
         const auto request = clock.begin(std::max(Time(Ns(p.begin)), clock.due()), p.depth_out,
                                          p.cuts && !(p.flags & Middle), Time(Ns(p.enqueue)), p.flags & Middle);
         tally.due += clock.submission() == Time(Ns(p.due));
-        tally.targets += request == Time(Ns(p.target));
+        // The independent EGL-centering hint never moves a swap. Its
+        // exact correction is captured even when a ring begins mid-run.
+        tally.targets += request + cadence_offset(p) == Time(Ns(p.target));
         tally.decisions += clock.guarded() == bool(p.flags & Spaced) &&
                            clock.rephased() == bool(p.flags & Recovered) &&
                            clock.cut_adjusted() == bool(p.activity & CutAdjusted) &&
@@ -167,7 +174,7 @@ static void targets(const Pass& pass) {
                                   p.cuts && !(p.flags & Middle), Time(Ns(p.enqueue)), p.flags & Middle);
             if (c.submission() != Time(Ns(p.due)))
                 throw std::runtime_error("Cannot isolate target change on this recording");
-            return target;
+            return target + cadence_offset(p);
         };
         const auto old = request(before, false), next = request(after, true);
         if (((p.activity & ProtectTargets) ? next : old) != Time(Ns(p.target)))

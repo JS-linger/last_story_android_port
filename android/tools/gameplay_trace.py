@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect a TLS Portable 0.15 through 0.49.3 gameplay capture locally with standard Python 3.
+"""Inspect a TLS Portable 0.15 through 0.5.2 gameplay capture locally with standard Python 3.
 
 python3 android/tools/gameplay_trace.py --input capture.zip --out trace
 Open trace/index.html or import trace/trace.json into a trace event viewer.
@@ -186,7 +186,7 @@ ACTIVITIES = ("THP decode", "Event manager update", "Title update", "Loading not
 POLICY18, CUT_ADJUSTED, NEXT_REFRESH = 256, 512, 1024
 POLICY19, MIDPOINT_SHIFT = 2048, 4096
 POLICY21, EXTENDED_TARGET, EGL_INVALID = 8192, 16384, 32768
-SAMPLED, FOREGROUND, ACCELERATED, ELIGIBLE, FIELD_MODE, CINEMATIC = 1, 2, 4, 8, 16, 32
+SAMPLED, FOREGROUND, ACCELERATED, ELIGIBLE, FIELD_MODE, CINEMATIC, STEADY_CLOCK = 1, 2, 4, 8, 16, 32, 64
 PACKED = (("depthAtEnqueue", "activity", 16), ("depthAtDequeue", "texWaitUs", 16),
           ("width", "storageUs", 16), ("height", "uploadUs", 16), ("rendererUs", "uploadKiB", 32))
 
@@ -208,6 +208,8 @@ def frames(data):
     # EV22 reserves the high bits of three counters. Check the header
     # tag, since older v2 files use those same offsets for full counters.
     guest = version == 2 and data[48:52] == b"EV22"
+    cadence = guest and data[56:60] == b"C051"
+    extended = cadence and data[60:64] == b"M052"
     rows = []
     for pid in range(max(1, last - CAPACITY + 1), last + 1):
         slot = (pid - 1) % CAPACITY
@@ -222,6 +224,18 @@ def frames(data):
             if version == 2:
                 row[extra], row[key] = divmod(row[key], 1 << shift)
         row.update(guestFlags=None, eventId=None, streamed=None)
+        if cadence:
+            extra, row["intervalNs"] = divmod(row["intervalNs"], 1 << 32)
+            offset = extra & 0xffffff
+            units = (extra >> 24) & 127
+            if extended:
+                # Intervals never exceed 500 ms. M052 uses two spare bits.
+                if row["intervalNs"] & (1 << 31):
+                    units = 128
+                row["viFallback"] = bool(row["intervalNs"] & (1 << 30))
+                row["intervalNs"] &= (1 << 29) - 1
+            row.update(targetShiftNs=offset - 8_000_000 if offset else None,
+                       cushionUs=units * 125, highRateHint=bool(extra >> 31))
         if guest:
             lo, row["links"] = divmod(row["links"], 1 << 16)
             hi, row["learned"] = divmod(row["learned"], 1 << 16)
@@ -556,6 +570,18 @@ def guest_summary(rows):
         gaps = [r["gapMs"] for r in selected if r["gapMs"] is not None]
         lines.append(f"{name} · Known intervals {len(gaps):,} · {sum(g > 25 for g in gaps)} over 25 ms"
                      f" · worst {fmt(max(gaps, default=None))} ms")
+    steady = sum(bool(r["guestFlags"] & STEADY_CLOCK) for r in sampled)
+    if steady:
+        lines.append(f"Drift compensation · {steady} pictures")
+        if "viFallback" in sampled[0]:
+            fallback = sum(r["viFallback"] for r in sampled)
+            lines.append(f"Guest VI fallback during compensation · {fallback} of {steady} pictures")
+    if "targetShiftNs" in sampled[0]:
+        aligned = sum(r["targetShiftNs"] is not None for r in sampled)
+        lead = max(r["cushionUs"] for r in sampled) / 1000
+        votes = sum(r["highRateHint"] for r in sampled)
+        lines.append(f"Display targets · {aligned} aligned · Peak buffer {lead:.2f} ms"
+                     f" · High-rate request active on {votes} pictures")
     metrics("Field mode", [r for r in sampled if r["guestFlags"] & FIELD_MODE])
     metrics("Foreground without fast-forward", [r for r in sampled if r["eventId"] is not None
                                                and not r["guestFlags"] & ACCELERATED])
@@ -882,6 +908,8 @@ def trace_events(rows):
                         detail.update({k:r[k] for _, k, _ in PACKED})
                         if r["streamed"] is not None:
                             detail.update({k:r[k] for k in ("guestFlags", "eventId", "guestEdge", "streamed")})
+                        if "viFallback" in r:
+                            detail.update({k:r[k] for k in ("viFallback", "cushionUs", "highRateHint", "targetShiftNs")})
                 elif tid == 5:
                     detail["display gap ms"] = fmt(r["gapMs"])
                 yield dict(name=label, cat="TLS", ph="i", s="t", ts=r[key]/1000, pid=1, tid=tid, args=detail)
@@ -1256,7 +1284,7 @@ def analyze(path, out):
     measure(rows)
     images = decode_scenes(files.get("scenes.bin"), {r["id"]: i for i, r in enumerate(rows)}, session)
     metadata = files.get("metadata.txt", b"").decode("utf8", "replace")
-    supported = {f"version=0.{minor}" for minor in range(15, 50)} | {"version=0.34.1", "version=0.42.1", "version=0.49.1", "version=0.49.2", "version=0.49.3"}
+    supported = {f"version=0.{minor}" for minor in range(15, 50)} | {"version=0.34.1", "version=0.42.1", "version=0.49.1", "version=0.49.2", "version=0.49.3", "version=0.5", "version=0.5.1", "version=0.5.2"}
     version = next((line[8:] for line in metadata.splitlines() if line in supported), "")
     title = "TLS " + version if version else "TLS"
     summary, worst = report(rows, images, title)

@@ -59,6 +59,9 @@ final class PerformanceReport {
             + COUNT + " invalid run " + COUNT + "$");
     private static final Pattern OVERLAP = Pattern.compile("perf: overlap \\| priority (high|default) \\| early "
             + COUNT + " pressure " + COUNT + " \\| pending at dequeue " + COUNT + " of " + COUNT + "$");
+    private static final Pattern ALIGNED = Pattern.compile("perf: aligned ([0-9]{1,9}) pictures lead ([0-9]{1,5}) us");
+    private static final Pattern VOTE = Pattern.compile("perf: surface request " + N + " Hz");
+    private static final Pattern STEADY = Pattern.compile("perf: steady ([0-9]{1,9}) pictures");
     private static final Pattern SYNC = Pattern.compile("perf: sync \\| matched " + N + " Hz \\| prepared "
             + COUNT + " \\| consecutive skips " + COUNT + "$");
     private static final Pattern TIMING = Pattern.compile("perf: timing \\| gaps " + COUNT
@@ -97,7 +100,9 @@ final class PerformanceReport {
     private boolean sampled;
     private String pairMode = "", priority = "";
     private long early, pressure, pendingFences, fences;
-    private long validMid, invalidMid, invalidRun, spaced, recovered;
+    private long alignedFrames, peakCushion;
+    private double requestedHz;
+    private long validMid, invalidMid, invalidRun, spaced, recovered, steadyFrames;
     private boolean direct, mapped, staged, noCoherent, requested, disabled;
     private String cpu = "CPU mode unavailable", graphics = "", strips = "", rejected = "";
     private final TextureStatus textures = new TextureStatus();
@@ -223,7 +228,8 @@ final class PerformanceReport {
                         || "0.45".equals(header.group(1)) || "0.46".equals(header.group(1)) || "0.47".equals(header.group(1))
                         || "0.48".equals(header.group(1)) || "0.49".equals(header.group(1))
                         || "0.49.1".equals(header.group(1)) || "0.49.2".equals(header.group(1))
-                        || "0.49.3".equals(header.group(1));
+                        || "0.49.3".equals(header.group(1)) || "0.5".equals(header.group(1))
+                        || "0.5.1".equals(header.group(1)) || "0.5.2".equals(header.group(1));
                 requested = "requested".equals(header.group(3));
                 disabled = "off".equals(header.group(3));
                 if (line.contains("batching off")) strips = "Batching disabled";
@@ -398,6 +404,18 @@ final class PerformanceReport {
                 invalidMid += Long.parseLong(pairs.group(5));
                 invalidRun = Math.max(invalidRun, Long.parseLong(pairs.group(6)));
             }
+        } else if (line.contains("perf: aligned ")) {
+            Matcher item = ALIGNED.matcher(line);
+            if (item.find()) {
+                alignedFrames += Long.parseLong(item.group(1));
+                peakCushion = Math.max(peakCushion, Long.parseLong(item.group(2)));
+            }
+        } else if (line.contains("perf: surface request ")) {
+            Matcher item = VOTE.matcher(line);
+            if (item.find()) requestedHz = Math.max(requestedHz, Double.parseDouble(item.group(1)));
+        } else if (line.contains("perf: steady ")) {
+            Matcher count = STEADY.matcher(line);
+            if (count.find()) steadyFrames += Long.parseLong(count.group(1));
         } else if (current != null && line.contains("perf: sync ")) {
             Matcher sync = SYNC.matcher(line);
             if (sync.find()) {
@@ -618,6 +636,12 @@ final class PerformanceReport {
                     actualCalls, legacyCalls, 100.0 * (legacyCalls - actualCalls) / legacyCalls, restartGroups);
         }
         if (!pairMode.isEmpty()) {
+            if (steadyFrames > 0) text += "\nDrift compensation · " + steadyFrames + " pictures";
+            if (alignedFrames > 0 || peakCushion > 0)
+                text += String.format(Locale.US, "\nDisplay targets · %d aligned · Peak buffer %.2f ms",
+                        alignedFrames, peakCushion / 1000.0);
+            if (requestedHz >= 119)
+                text += String.format(Locale.US, "\nSurface request · %.2f Hz", requestedHz);
             text += "\nFrame spacing · " + pairMode + " · " + spaced + " adjusted · " + recovered + " recoveries";
             if (validMid + invalidMid > 0)
                 text += "\nInterpolated timestamps · " + invalidMid + " invalid of " + (validMid + invalidMid)

@@ -320,7 +320,7 @@ final class GameImport {
         transfer("Removing Japanese voices…", "Could not remove Japanese voices. Check storage and retry.", () -> {
             // The runtime opens disc files on demand, including after a pause.
             try (SaveArchive lock = new SaveArchive(filesDir)) { undub.remove(); }
-            return "Japanese voices removed. Regular Play will use English.";
+            return "Japanese voices removed. Regular Play will use English voices.";
         });
     }
 

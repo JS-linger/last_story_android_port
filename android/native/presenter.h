@@ -36,6 +36,10 @@ public:
         void merge(TlsOutputStats& s, TlsFramePerf& perf) const {
             perf.present += present;
             s.frames += output.frames;
+            s.steady_frames += output.steady_frames;
+            s.aligned_frames += output.aligned_frames;
+            s.peak_cushion_us = std::max(s.peak_cushion_us, output.peak_cushion_us);
+            s.steady_hold = output.steady_hold;
             s.middle += output.middle;
             s.intervals += output.intervals;
             s.short_intervals += output.short_intervals;
@@ -159,6 +163,7 @@ public:
             stop();
             return false;
         }
+        tls_trace::cadence_sampling.store(transitions, std::memory_order_relaxed);
         return true;
     }
 
@@ -185,6 +190,7 @@ public:
             }
             changed.notify_one();
             worker.join();
+            tls_trace::cadence_sampling.store(false, std::memory_order_relaxed);
             // The worker has drained its own GL reads. Pending, unsubmitted
             // images were written by this context and need no reverse wait.
             for (unsigned i = 0; i < count; ++i)
@@ -226,6 +232,10 @@ public:
                  const TlsTraceWork& work = {}) {
         Frame frame{index, tex, w, h, mid, wide, lines, fence(), Clock::now()};
         frame.cut = work.cut && !mid;
+        const auto state = tls_trace::guest_state.load(std::memory_order_relaxed);
+        const auto guest = state >> 32;
+        frame.field = (guest & (tls_trace::FieldMode | tls_trace::Foreground | tls_trace::Cinematic)) ==
+                      tls_trace::FieldMode;
         GLsync discarded = nullptr;
         {
             std::lock_guard lock(mx);
@@ -240,7 +250,7 @@ public:
                 --count;
                 ++report.output.dropped;
             }
-            frame.ticket = tls_trace::enqueue(work, frame.enqueued, count + 1, w, h, mid, follow);
+            frame.ticket = tls_trace::enqueue(work, frame.enqueued, count + 1, w, h, mid, follow, state);
             if (frame.ticket.mark) burst_pending = true;
             queue[count++] = frame;
             report.output.peak_queue = std::max(report.output.peak_queue, count);
@@ -264,7 +274,7 @@ private:
         GLsync written;
         Clock::time_point enqueued;
         tls_trace::Ticket ticket{};
-        bool cut = false;
+        bool cut = false, field = false;
     };
     struct Slot { bool busy = false; GLsync read = nullptr; };
     EGLDisplay dpy = EGL_NO_DISPLAY;
@@ -379,6 +389,7 @@ private:
 
         using Ms = std::chrono::duration<double, std::milli>;
         double previous_swap = 0;
+        unsigned steady_run = 0;
 #ifdef TLS_DEVICE_WIIKIT
         unsigned resume_id = tls_play::resumes.load();
 #endif
@@ -409,13 +420,16 @@ private:
                 gaps = {};
                 scanout.break_sequence();
                 previous_swap = 0;
+                steady_run = 0;
                 clock = {};
                 clock.init(dpy, window, start, follow, !std::getenv("TLS_015_TIMING"), overlap, transitions, midpoint_pacing, protect_targets);
                 locked_clock = clock.synced();
                 if (tls_trace::active()) ++tls_trace::segment;
             }
 #endif
+            clock.gameplay(item.field);
             const auto target = clock.begin(std::max(start, clock.due()), queued, item.cut, item.enqueued, item.mid);
+            const bool used_steady = clock.steady();
             const auto due = clock.submission();
             TlsSwapInfo info;
             info.queued = queued;
@@ -424,7 +438,10 @@ private:
                 p.begin = tls_trace::stamp(start);
                 p.due = tls_trace::stamp(due);
                 p.target = tls_trace::stamp(target);
+                p.observed = tls_trace::cadence_data(clock.midpoint_lead(), clock.cadence_aligned(),
+                    clock.cadence_shift(), used_steady && clock.guest_period() == tls_trace::Ns::zero());
                 p.depth_out = queued;
+                if (used_steady) p.fallback |= uint32_t(tls_trace::SteadyClock) << 24;
                 if (protect_targets) p.activity |= tls_trace::ProtectTargets;
                 if (clock.extended_target()) p.activity |= tls_trace::ExtendedTarget;
                 if (midpoint_pacing) p.activity |= tls_trace::MidpointPacing;
@@ -444,7 +461,7 @@ private:
             info.wait_ms = Ms(start - item.enqueued).count();
             if (due != Clock::time_point{} && start > due) info.wake_ms = Ms(start - due).count();
             info.prev_swap_ms = previous_swap;
-            tls_vi::publish(clock.matched());
+            tls_vi::publish(clock.guest_period());
             locked_clock = clock.synced();
             // Classify delayed renderer writes separately from an
             // already-ready texture stuck waiting on the window GPU job.
@@ -504,13 +521,25 @@ private:
                 break;
             }
             const auto d = scanout.take();
-            if (d.interval_ns) {
-                clock.observe(std::chrono::nanoseconds{d.interval_ns});
-                tls_trace::update(info.picture_id, [&](auto& p) { p.observed = d.interval_ns; });
+            // Preserve the single-interval rate sample when a poll returned
+            // two completions. A valid long/short delivery is still a heartbeat.
+            const auto delivered = d.interval_ns ? d.interval_ns : d.delivered_ns;
+            if (delivered) {
+                clock.observe(std::chrono::nanoseconds{delivered},
+                              Clock::time_point{std::chrono::nanoseconds{d.interval_at}});
+                tls_trace::update(info.picture_id, [&](auto& p) { p.observed |= delivered & tls_trace::interval_mask; });
             }
             std::lock_guard lock(mx);
             auto& s = report.output;
             ++s.frames;
+            if (used_steady) ++s.steady_frames;
+            if (clock.cadence_aligned()) ++s.aligned_frames;
+            s.peak_cushion_us = std::max(s.peak_cushion_us, unsigned(clock.midpoint_lead().count() / 1000));
+            steady_run = clock.steady() ? std::min(steady_run + 1, 24u) : 0;
+            if (!steady_run) s.steady_hold = false;
+            else if (steady_run >= 24 && d.max_gap_ms >= 32 && d.max_gap_ms <= 34 &&
+                     d.gpu_lead_ms > 2 && d.latch_lead_ms > 2)
+                s.steady_hold = true;
             if (item.mid) ++s.middle;
             if (scheduled) ++s.scheduled;
             gaps.observe(s, begin, end, true, true);

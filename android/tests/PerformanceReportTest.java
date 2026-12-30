@@ -290,6 +290,17 @@ public final class PerformanceReportTest {
         String adaptive = threaded.replace("0.13", "0.14");
         check(read(adaptive.replace("0.14", "0.15") + READY + STAGES + DISPLAY + SYNC),
                 "TLS 0.15", "Matched 60.073 Hz", "Draw stages sampled 1 in 8");
+        check(read(adaptive.replace("0.14", "0.5") + READY + STAGES + PAIRS.replace("0.16", "0.21")
+                + "perf: steady 58 pictures\nperf: steady x pictures\nperf: steady 32 pictures\n"),
+                "TLS 0.5", "Drift compensation · 90 pictures");
+        for (String version : new String[]{"0.5.1", "0.5.2"}) {
+            check(read(adaptive.replace("0.14", version) + READY + STAGES + PAIRS.replace("0.16", "0.21")
+                    + "perf: steady 37 pictures\nperf: surface request 120.000 Hz\n"
+                    + "perf: aligned 23 pictures lead 6250 us\nperf: aligned 12 pictures lead 500 us\n"
+                    + "perf: surface request 0.000 Hz\n"), "TLS " + version, "Drift compensation · 37 pictures",
+                    "Display targets · 35 aligned · Peak buffer 6.25 ms", "Surface request · 120.00 Hz",
+                    "Draw stages sampled 1 in 8");
+        }
         String paired = adaptive.replace("0.14", "0.16");
         String modern = adaptive.replace("0.14", "0.17");
         String overlap = "perf: overlap | priority high | early 28 pressure 2 | pending at dequeue 6 of 58\n";

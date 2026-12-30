@@ -38,9 +38,11 @@ import java.util.Arrays;
 
 /** The launcher stays alive when the separate SDL process exits. */
 public final class ImportActivity extends Activity {
-    static final String VERSION = "0.49.3";
-    private static final String VOICE_OPTION = "Japanese voices  ·  Experimental";
-    private static final String HD_OPTION = "HD textures  ·  Experimental";
+    static final String VERSION = "0.5.2";
+    // US disc text, in the order accepted by tls_game_language().
+    private static final String[] GAME_LANGUAGES = {"English", "Français", "Español"};
+    private static final String VOICE_OPTION = "Japanese voices";
+    private static final String HD_OPTION = "HD textures";
     private static final int PICK_FOLDER = 61, PICK_RVZ = 62, EXPORT_BUILD = 63,
             EXPORT_TIMINGS = 64, EXPORT_SCENES = 65, BACKUP_SAVES = 66, RESTORE_SAVES = 67,
             PLAY_SESSION = 68, EXPORT_NOTICES = 69, PICK_UNDUB = 70, PICK_TEXTURES = 71,
@@ -50,6 +52,8 @@ public final class ImportActivity extends Activity {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final int DEFAULT_PERF = 3 | (BuildVariant.STATIC ? 0 : TraceArchive.DISABLED);
+    // Launch selector only. Never persisted or passed as a performance flag.
+    private static final int RECORD_SHADOWS = -1;
     private static final int DISABLE_SHADOW_MOTION = 1 << 22;
     private static final int DISABLE_SMOOTH49 = 1 << 23;
 
@@ -64,7 +68,7 @@ public final class ImportActivity extends Activity {
     private TextView edition, stage, description, note;
     private ProgressBar progress;
     private Button play, settings, saves, benchmark, rvz, folder, retry, copyLog, controls, graphics,
-            audio, voices, textures, files, advanced, performance, lastPerformance, saveShadow;
+            audio, language, voices, textures, files, advanced, performance, lastPerformance, saveShadow;
     private int touchMode;
     private long traceSession;
     private boolean picking, active, launching, readingReport;
@@ -193,6 +197,7 @@ public final class ImportActivity extends Activity {
             controls.setEnabled(!s.busy);
             graphics.setEnabled(!s.busy);
             if (audio != null) audio.setEnabled(!s.busy);
+            language.setEnabled(!s.busy);
             performance.setEnabled(!s.busy);
             lastPerformance.setEnabled(!s.busy && !readingReport);
             saveShadow.setEnabled(!s.busy && !readingReport);
@@ -201,6 +206,7 @@ public final class ImportActivity extends Activity {
                 navigate(page, defaultAction());
             }
         }
+        language.setText("Game language  ·  " + GAME_LANGUAGES[savedGameLanguage()]);
         // A pause-menu edit can change this summary without changing the installation.
         if (s.ready) {
             GraphicsOptions g = GraphicsSettings.read(this);
@@ -449,13 +455,15 @@ public final class ImportActivity extends Activity {
                         ? "One shadow update is ready." : replay.updates + " shadow updates are ready.";
                 if (replay != null && replay.skipped > 0)
                     status += " " + replay.skipped + " larger updates exceeded the recording limit.";
-                AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("Save shadow replay")
-                        .setMessage(status + "\n\nPlay automatically keeps up to 48 recent updates on this device "
-                                + "to diagnose shadow jitter. Run with the shadow in view for a few seconds. "
-                                + "Pause and select Return to launcher → End session. Save here before playing again.\n\n"
-                                + "The ZIP contains numerical drawing and motion data. It excludes images, audio "
-                                + "and saves. Nothing is sent automatically.")
-                        .setNegativeButton(replay == null ? "Close" : "Cancel", null);
+                AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("Shadow replay")
+                        .setMessage(status + "\n\nPlay and record replaces the previous shadow replay. "
+                                + "It enables Smooth 60 and shadow refinements for one session. "
+                                + "Regular Play leaves the recorder off.\n\n"
+                                + "Move with the shadow in view, then return to the launcher and save here. "
+                                + "The ZIP contains up to 48 updates of numerical motion and drawing data. "
+                                + "It excludes images, audio and saves. Nothing is sent automatically.")
+                        .setNeutralButton("Play and record", (d, which) -> launch(false, null, RECORD_SHADOWS))
+                        .setNegativeButton("Close", null);
                 if (replay != null) dialog.setPositiveButton("Save ZIP", (d, which) -> {
                     traceSession = replay.session;
                     createZip(EXPORT_SHADOW, "TLS-Shadow-" + VERSION + ".zip");
@@ -569,7 +577,9 @@ public final class ImportActivity extends Activity {
         if (launching || picking || status.busy || (!probe && !status.ready)) return false;
         if (!probe && !task.ensureCache()) { refresh(); return false; }
         int perf = performanceOptions() & ~TraceArchive.WEAPON;
-        if (capture != 0) perf = TraceArchive.recordingOptions(perf, capture == TraceArchive.WEAPON);
+        boolean shadows = capture == RECORD_SHADOWS;
+        if (shadows) perf &= ~(524288 | DISABLE_SHADOW_MOTION | DISABLE_SMOOTH49);
+        else if (capture != 0) perf = TraceArchive.recordingOptions(perf, capture == TraceArchive.WEAPON);
         if (native60 != null && (probe || native60Unavailable(status, perf) != null)) return false;
         launching = true;
         try {
@@ -583,12 +593,14 @@ public final class ImportActivity extends Activity {
             int graphicsBits = native60 == null ? GraphicsSettings.read(this).encode()
                     : (native60.encode() & ~8) | 1024;
             if (capture != 0) graphicsBits |= 8;
-            boolean regularPlay = !probe && native60 == null && capture == 0;
+            boolean regularPlay = !probe && native60 == null && (capture == 0 || shadows);
             Intent game = new Intent(this, MainActivity.class).putExtra("probe", probe)
+                    .putExtra("recordShadows", shadows)
                     .putExtra(MainActivity.UNDUB, regularPlay && task.useUndub())
                     .putExtra(MainActivity.HD_TEXTURES, regularPlay && task.useTextures())
                     .putExtra("performance", native60 == null ? perf : perf | 4)
                     .putExtra(MainActivity.AUDIO_MODE, savedAudioMode(this))
+                    .putExtra(MainActivity.GAME_LANGUAGE, savedGameLanguage())
                     .putExtra("graphics", graphicsBits);
             TouchOverlay.configure(this, game);
             if (regularPlay) startActivityForResult(game, PLAY_SESSION);
@@ -625,6 +637,28 @@ public final class ImportActivity extends Activity {
         if (!BuildVariant.DEVICE) return 2;
         int mode = launcher.getSharedPreferences("runtime", MODE_PRIVATE).getInt(MainActivity.AUDIO_MODE, 0);
         return mode >= 0 && mode <= 2 ? mode : 0;
+    }
+
+    private int savedGameLanguage() {
+        int index = getSharedPreferences("runtime", MODE_PRIVATE).getInt(MainActivity.GAME_LANGUAGE, 0);
+        return index >= 0 && index < GAME_LANGUAGES.length ? index : 0;
+    }
+
+    private void languageSettings() {
+        if (launching || picking || task.status().busy) return;
+        showAlert(new AlertDialog.Builder(this).setTitle("Game text and subtitles")
+                .setSingleChoiceItems(GAME_LANGUAGES, savedGameLanguage(), null)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    int index = ((AlertDialog) dialog).getListView().getCheckedItemPosition();
+                    if (index < 0 || index >= GAME_LANGUAGES.length) return;
+                    getSharedPreferences("runtime", MODE_PRIVATE).edit()
+                            .putInt(MainActivity.GAME_LANGUAGE, index).apply();
+                    refresh();
+                    String choice = "Next game launch  ·  " + GAME_LANGUAGES[index];
+                    if (index != 0 && task.useUndub()) choice += "\nThe voice patch may change some text.";
+                    toast(choice);
+                }));
     }
 
     private void audioSettings() {
@@ -685,7 +719,7 @@ public final class ImportActivity extends Activity {
             return;
         }
         boolean japanese = task.useUndub();
-        menu(VOICE_OPTION, new String[]{japanese ? "Switch to English" : "Switch to Japanese",
+        menu(VOICE_OPTION, new String[]{japanese ? "Use English voices" : "Use Japanese voices",
                         "Replace patch…", "Remove patch…"},
                 new Runnable[]{() -> { task.setUndub(!japanese); refresh(); },
                         () -> chooseVoices(true), this::removeVoices});
@@ -694,17 +728,17 @@ public final class ImportActivity extends Activity {
     private void chooseVoices(boolean replace) {
         showAlert(new AlertDialog.Builder(this)
                 .setTitle(replace ? "Replace Japanese voices?" : "Add Japanese voices?")
-                .setMessage("Japanese voices are experimental. Choose the unpacked UNDUB v1.2 folder or the undub folder prepared by PC SETUP. "
+                .setMessage("Choose the unpacked UNDUB v1.2 folder or the undub folder prepared by PC SETUP. "
                         + "Allow about 2.5 GB of free internal storage.\n\n"
                         + (replace ? "Your current patch stays in place until the new import succeeds. " : "")
-                        + "Regular Play will use Japanese voices and the patch’s text changes. Switch back to English here.")
+                        + "The patch also changes some game text. You can switch back to English voices here.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Choose folder", (dialog, which) -> openPicker(PICK_UNDUB)));
     }
 
     private void removeVoices() {
         showAlert(new AlertDialog.Builder(this).setTitle("Remove Japanese voices?")
-                .setMessage("This removes the app’s copy of the patch and restores English. "
+                .setMessage("This removes the app’s copy of the patch and restores English voices. "
                         + "Your original files, game and saves stay in place.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Remove", (dialog, which) -> { task.removeUndub(); refresh(); }));
@@ -1080,6 +1114,7 @@ public final class ImportActivity extends Activity {
         button(home, "Help & about", false, this::help);
         graphics = button(options, "Graphics", false, this::graphicsSettings);
         if (BuildVariant.DEVICE) audio = button(options, "Audio", false, this::audioSettings);
+        language = button(options, "Game language", false, this::languageSettings);
         voices = button(options, VOICE_OPTION, false, this::voiceSettings);
         textures = button(options, HD_OPTION, false, this::textureSettings);
         controls = button(options, "Controls", false, () -> {
@@ -1089,7 +1124,7 @@ public final class ImportActivity extends Activity {
         advanced = button(options, "Advanced", false, () -> navigate(Page.ADVANCED, performance));
         performance = button(tools, "Performance", false, this::performanceSettings);
         lastPerformance = button(tools, "Last performance", false, () -> readLog(false));
-        saveShadow = button(tools, "Save shadow replay", false, this::saveShadowReplay);
+        saveShadow = button(tools, "Shadow replay", false, this::saveShadowReplay);
         benchmark = button(tools, "Benchmark", false, () -> {
             if (launching || picking || task.status().busy || !task.status().ready) return;
             if (!task.ensureCache()) { refresh(); return; }

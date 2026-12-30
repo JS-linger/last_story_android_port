@@ -18,8 +18,9 @@ inline std::atomic<uint16_t> activity_bits{0};
 // can be ahead of the renderer, particularly across a loading transition.
 enum GuestFlag : uint8_t {
     Sampled = 1, Foreground = 2, Accelerated = 4, Eligible = 8,
-    FieldMode = 16, Cinematic = 32
+    FieldMode = 16, Cinematic = 32, SteadyClock = 64
 };
+inline std::atomic<bool> cadence_sampling{false};
 inline std::atomic<uint64_t> guest_state{0};
 inline void guest_sample(uint32_t id, bool active, bool fast, bool eligible, bool field, bool cinematic) {
     const uint8_t flags = Sampled | (active ? Foreground : 0) |

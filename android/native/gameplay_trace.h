@@ -95,7 +95,27 @@ inline std::string directory;
 inline TlsTraceWork previous;
 // Producer only. Normal timing traces (including benchmarks) keep rolling.
 inline uint64_t clip_limit{};
-inline std::atomic<bool> bookmark{};
+inline std::atomic<bool> bookmark{}, high_rate_hint{};
+// C051 packs the delivery interval, EGL target correction (bits 32..55,
+// +8 ms bias, zero means inactive), 125 us buffer units (56..62), and a
+// surface request (63). M052 uses bit 31 for the 128th unit and bit 30
+// for guest VI fallback during compensation. Bit 29 is reserved. The
+// sampler rejects intervals over 500 ms, so all values fit in bits 0..28.
+// Saturate the original field at 127 to keep bit 63 independent of lead.
+inline constexpr uint64_t interval_mask = (uint64_t{1} << 29) - 1;
+inline constexpr uint64_t fallback_vi = uint64_t{1} << 30;
+inline constexpr uint64_t full_cushion = uint64_t{1} << 31;
+inline uint64_t cadence_data(Ns lead, bool aligned, Ns shift, bool vi_fallback = false) {
+    const auto offset = aligned ? uint64_t(shift.count() + 8'000'000) : 0;
+    const auto units = uint64_t(std::clamp<int64_t>(lead.count() / 125'000, 0, 128));
+    return (uint64_t(high_rate_hint.load(std::memory_order_relaxed)) << 63) |
+           (std::min<uint64_t>(units, 127) << 56) | (offset << 32) |
+           (units == 128 ? full_cushion : 0) | (vi_fallback ? fallback_vi : 0);
+}
+inline Ns cadence_offset(const Picture& p) {
+    const auto n = (p.observed >> 32) & 0xffffff;
+    return n ? Ns(int64_t(n) - 8'000'000) : Ns::zero();
+}
 inline std::mutex writer;
 inline bool active() { return ring != nullptr; }
 inline bool visuals() { return active() && (ring->header.performance & 1024); }
@@ -141,7 +161,7 @@ inline bool start(const std::string& dir, unsigned perf, unsigned graphics) {
     zero = Clock::now();
     const auto session = uint64_t(std::chrono::duration_cast<Ns>(zero.time_since_epoch()).count());
     ring->header = {{'T','L','S','F','R','M','1','5'}, 2, sizeof(Header), sizeof(Picture), capacity,
-                    0, perf, graphics, session, {'E','V','2','2'}};
+                    0, perf, graphics, session, {'E','V','2','2',0,0,0,0,'C','0','5','1','M','0','5','2'}};
     previous = {};
     clip_limit = 0;
     textures = {};
@@ -172,7 +192,8 @@ inline uint64_t clip_last_picture(uint64_t mark) {
     return first + capacity - 1;
 }
 
-inline Ticket enqueue(const TlsTraceWork& work, Time now, unsigned depth, int w, int h, bool mid, bool adaptive) {
+inline Ticket enqueue(const TlsTraceWork& work, Time now, unsigned depth, int w, int h, bool mid, bool adaptive,
+                      uint64_t guest = guest_state.load(std::memory_order_relaxed)) {
     if (!active()) return {};
     if (clip_limit && ring->header.last >= clip_limit) {
         // In-flight EGL timestamps can still update their own pictures.
@@ -196,7 +217,6 @@ inline Ticket enqueue(const TlsTraceWork& work, Time now, unsigned depth, int w,
     p.upload_us = TextureWork::micros(textures.upload_ns);
     p.flags = textures.take() | work.gpu_flags | (mid ? Middle : 0u) | (adaptive ? Adaptive : 0u) | (ticket.mark ? Mark : 0u);
     p.depth_in = depth;
-    const auto guest = guest_state.load(std::memory_order_relaxed);
     p.draws = delta(0);
     p.links = std::min(delta(1), 0xffffu) | (uint32_t(guest) << 16);
     p.learned = std::min(delta(2), 0xffffu) | (uint32_t(guest) & 0xffff0000u);

@@ -25,6 +25,8 @@ struct TlsDisplaySample {
     double error_ms = 0, max_gap_ms = 0;
     TlsSwapInfo worst{};
     double gpu_lead_ms = -1, latch_lead_ms = -1;
+    int64_t interval_at = 0; // CLOCK_MONOTONIC time of the last single in a catch-up poll.
+    int64_t delivered_ns = 0; // Actual interval, including uneven pairs.
     int64_t interval_ns = 0; // Most recent single ~60 Hz interval, independent of worst.
 };
 
@@ -98,10 +100,14 @@ class TlsDisplayStats {
                 ++sample.unavailable;
             } else {
                 ++sample.intervals;
+                sample.delivered_ns = ns;
                 if (ms < target * .75) ++sample.short_intervals;
                 if (ms > target * 1.25) ++sample.late_intervals;
                 if (ms > 25) ++sample.gaps;
-                if (ns >= 16'300'000 && ns <= 17'000'000) sample.interval_ns = ns;
+                if (ns >= 16'300'000 && ns <= 17'000'000) {
+                    sample.interval_ns = ns;
+                    sample.interval_at = time;
+                }
                 if (ms > sample.max_gap_ms) {
                     sample.max_gap_ms = ms;
                     sample.worst = pending[head].info;

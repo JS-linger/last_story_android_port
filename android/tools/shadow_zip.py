@@ -65,7 +65,7 @@ def receivers(data: bytes) -> list:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("zip", type=Path, help="TLS-Shadow-0.49.2.zip or TLS-Shadow-0.49.3.zip saved by the launcher")
+    parser.add_argument("zip", type=Path, help="TLS-Shadow-0.5.2.zip or earlier shadow replay saved by the launcher")
     parser.add_argument("shadow_replay", type=Path, help="Path to the trusted host replay executable")
     parser.add_argument("--receivers", type=Path, help="New JSON file for per-frame receiver data")
     args = parser.parse_args()

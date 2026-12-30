@@ -331,6 +331,7 @@ void check_shape_normals() {
 #include "shadow_cases.inc"
 #include "proxy491_cases.inc"
 #include "smooth49_cases.inc"
+#include "material_cases.inc"
 
 void check_cut() {
     // A new shot must forget motion and ordering learned in the old one.
@@ -1013,6 +1014,7 @@ int main(int argc, char** argv) {
     tls_gles_stream(true);
     setup();
     assert(glGetError() == GL_NO_ERROR && !pres_on);
+    if (std::getenv("TLS_TEST_MATERIALS")) { check_materials(); return 0; }
 
     if (std::getenv("TLS_TEST_PRESENTER") || std::getenv("TLS_TEST_CUT") || std::getenv("TLS_TEST_MOTION")
             || std::getenv("TLS_TEST_ATTACHMENT")) {

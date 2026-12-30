@@ -10,11 +10,11 @@ Run *The Last Story* natively on an Android phone or handheld. The app compiles 
 
 **You need your own US Wii copy of the game.** Neither the APK nor the source ZIP includes the game, its assets or a precompiled translation of its executable.
 
-**First full release · v0.49.3** — Smooth 60 now keeps character shadows in step with the player. The update also improves motion on equipment, animated meshes and lighting. [How the shadow fix works](android/device/SHADOW493.md)
+**New in v0.5.2** · Choose English, French or Spanish under [Settings → Game language](#game-language). [Smooth 60](android/device/PACING052.md) spaces frames more evenly during long camera pans.
 
-**[Download the signed ARM64 APK](https://github.com/JS-linger/last_story_android_port/releases/download/v0.49.3/The-Last-Story-Native-0.49.3-arm64-v8a.apk)** · [SHA-256](https://github.com/JS-linger/last_story_android_port/releases/download/v0.49.3/The-Last-Story-Native-0.49.3-arm64-v8a.apk.sha256) · [Release notes](https://github.com/JS-linger/last_story_android_port/releases/tag/v0.49.3)
+**[Download the signed ARM64 APK](https://github.com/JS-linger/last_story_android_port/releases/download/v0.5.2/The-Last-Story-Native-0.5.2-arm64-v8a.apk)** · [SHA-256](https://github.com/JS-linger/last_story_android_port/releases/download/v0.5.2/The-Last-Story-Native-0.5.2-arm64-v8a.apk.sha256) · [Release notes](https://github.com/JS-linger/last_story_android_port/releases/tag/v0.5.2)
 
-[Smooth 60](#smooth-60) · [Getting started](#getting-started) · [Japanese voices](#japanese-voices-undub) · [HD textures](#hd-textures) · [Device testing](#device-testing) · [Controls and saves](#controls-and-saves) · [Developer guide](#developer-guide)
+[Smooth 60](#smooth-60) · [Getting started](#getting-started) · [Game language](#game-language) · [Japanese voices](#japanese-voices-undub) · [HD textures](#hd-textures) · [Device testing](#device-testing) · [Controls and saves](#controls-and-saves) · [Developer guide](#developer-guide)
 
 ## Built on the PC port
 
@@ -46,7 +46,7 @@ The **1080p+ / 60** preset selects Smooth 60. **Use regular Play to keep your pr
 
 ## Getting started
 
-**Updating from 0.44 through 0.47?** Install the newer signed APK over **The Last Story Native**. Keep your app data to preserve your game, saves and settings. Wait for **Play** while the launcher links the new runtime with your [cached ARM64 code](android/device/README.md#arm64-cache). A missing or invalid cache can trigger a full compile.
+**Updating an existing installation?** Install the newer signed APK over **The Last Story Native**. Keep your app data to preserve your game, saves and settings. Wait for **Play** while the launcher links the new runtime with your [cached ARM64 code](android/device/README.md#arm64-cache). A missing or invalid cache can trigger a full compile.
 
 ### First installation
 
@@ -67,13 +67,19 @@ WiiKit translates the game’s PowerPC code to C++. The bundled Clang 21 compile
 
 The app reuses the compiled library on later launches. Compatible updates can relink cached objects. A change to the compiler or game inputs can require a full rebuild.
 
+## Game language
+
+In the launcher, open **Settings → Game language**, choose **English**, **Français** or **Español**, then select **Save**. The game uses that Wii language setting on the next launch. English is the default. Switching text language keeps your existing import and saves and requires no recompilation.
+
+The launcher remains in English. Voice selection is separate. The optional Japanese voice patch changes some text, so check the original voices first if a translation looks unexpected.
+
 ## Japanese voices (UNDUB)
 
-Play with Japanese voices and English subtitles. English voices are the default. The patch also changes some character names. Both languages use the same regular saves.
+English voices are the default. The Japanese voice patch also changes some character names. Both voice options use the same regular saves.
 
-1. Once **Play** is available, open **Settings → Japanese voices · Experimental → Choose folder**.
+1. Once **Play** is available, open **Settings → Japanese voices → Choose folder**.
 2. Select your unpacked **UNDUB v1.2** folder containing `data`, or the complete `undub` folder from PC SETUP. Allow about **2.5 GB** of extra internal storage.
-3. When the import finishes, tap **Play**. Switch languages under **Settings → Japanese voices** before your next session. No recompilation is needed.
+3. When the import finishes, tap **Play**. Switch voices under **Settings → Japanese voices** before your next session. No recompilation is needed.
 
 You supply the patch separately. [Patch setup and supported folders](android/undub/README.md)
 
@@ -94,7 +100,7 @@ The **1080p+ / 60** preset targets 60 FPS. These results cover the opening secti
 | Device | Tested preset | Result |
 | --- | --- | --- |
 | Samsung Galaxy S25 Ultra | 1080p+ / 60 · 3× · Smooth 60 | First hour played |
-| AYN Odin 3 | 1080p+ / 60 · 3× · Smooth 60 | First hour played. Both controller swaps tested in gameplay. Built-in speaker distortion resolved. |
+| AYN Odin 3 | 1080p+ / 60 · 3× · Smooth 60 | First hour played. Both controller swaps tested in gameplay. Built-in speaker distortion resolved. [Bridge camera pans tested on 0.5.2](android/device/PACING052.md#on-device-results). |
 
 At 3× the renderer draws a 1920 × 1344 image, then fits it to a 16:9 viewport. That gives 1920 × 1080 on a 1080p display. Output size follows Android’s display settings.
 
@@ -132,15 +138,15 @@ Open **Settings → Advanced → Last performance** before starting another sess
 
 **Settings → Advanced → Benchmark** runs a short route with cutscenes, fast-forwarding and a return to gameplay. Optional visual traces can contain game images, player names and dialogue. Keep them private. Please leave game files, compiled libraries, keys and saves out of bug reports.
 
-For a vibrating shadow, pause while moving and choose **Return to launcher → End session**. Before starting another session, choose **Settings → Advanced → Save shadow replay → Save ZIP**. This optional export contains numerical drawing and motion data. It excludes images, audio, game files and saves.
+For a vibrating shadow, select **Settings → Advanced → Shadow replay → Play and record**. Move with the shadow in view, then select **Return to launcher → End session**. Return to **Shadow replay → Save ZIP**. The recorder keeps up to 48 updates locally and runs only for that session. The export contains numerical drawing and motion data. It excludes images, audio, game files and saves.
 
 ## Developer guide
 
 This source snapshot uses [laststory-native at `6d0d6e5`](https://github.com/thebradshaw/laststory-native/tree/6d0d6e52b1106e3023b72117ee125711361c5a50) and [WiiKit at `241ab87`](https://github.com/vs-sr-dev/wiikit/tree/241ab87091571df299196d1064eb2791d111eeed). The build applies the [PC runtime patch](patches/wiikit-local.patch) before the Android patches.
 
-To build 0.49.3, use the matching Git tag or GitHub’s automatic **Source code (zip)** under the release’s **Assets**. The repository includes the pinned WiiKit files. The player supplies the game after installation.
+Build from the [v0.5.2 source](https://github.com/JS-linger/last_story_android_port/tree/v0.5.2). The tag includes all changes since v0.49.3. The player supplies the game after installation.
 
-- [Sign the 0.49.3 update on Windows](SIGNING.md). Put [the portable signer](Sign-LastStory-0.49.3.cmd) beside the matching unsigned APK and double-click it. Updates to public installs require the original release key.
+- [Sign the 0.5.2 update on Windows](SIGNING.md). Put [the portable signer](Sign-LastStory-0.5.2.cmd) beside the matching unsigned APK and double-click it. Updates to public installs require the original release key.
 - [Build and sign the ARM64 installer](SIGNING.md). On Linux x86-64 or Ubuntu under WSL2, prepare the SDK and run `python3 android/device/build_device.py`. Sign the resulting aligned APK with your own key. Release signing is separate from compilation.
 - [On-device compiler](android/device/README.md#rebuilding-the-release). All project-specific code, including the Java compiler driver, native launcher and 32 link objects, builds from source. The installer bundles [pinned LLVM and Python tools](android/device/toolchain/README.md) so the phone can compile offline.
 - [Run the host and renderer tests](android/device/README.md#verification). Start with `bash android/tests/source.sh`. The optional ARM64 test runs the packaged translator, compiler and linker on a synthetic example.

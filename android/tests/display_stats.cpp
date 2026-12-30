@@ -100,6 +100,26 @@ static void trace_fixture(const char* dir) {
     TlsTraceWork work;
     assert(ring->header.version == 2);
     assert(!std::memcmp(ring->header.reserved, "EV22", 4));
+    assert(!std::memcmp(ring->header.reserved + 8, "C051M052", 8));
+    // The largest measured interval, peak buffer, surface request and
+    // guest VI fallback must be independently representable in one record.
+    for (bool requested : {true, false}) {
+        high_rate_hint = requested;
+        for (bool fallback : {false, true}) {
+            for (unsigned units = 0; units <= 128; ++units) {
+                Picture p{};
+                p.observed = cadence_data(units * 125us, true, -1'337'000ns, fallback);
+                assert(!(p.observed & interval_mask));
+                p.observed |= 500'000'000;
+                assert((p.observed & interval_mask) == 500'000'000);
+                assert(bool(p.observed & fallback_vi) == fallback);
+                assert(bool(p.observed & full_cushion) == (units == 128));
+                assert(cadence_offset(p) == -1'337'000ns);
+                assert(((p.observed >> 56) & 127) == std::min(units, 127u));
+                assert(bool(p.observed >> 63) == requested);
+            }
+        }
+    }
     assert(!guest_state.load());
     activity_note(ThpDecode);
     activity_note(BlockingRead);
@@ -268,6 +288,7 @@ int main(int argc, char** argv) {
     auto sample = stats.take();
     assert(poll_count[1] == 2 && sample.intervals == 2 && sample.short_intervals == 1);
     assert(sample.worst.queued == 2 && sample.interval_ns == 16'683'333);
+    assert(sample.interval_at == values[1]);
     assert(sample.gpu_lead_ms == -1 && sample.latch_lead_ms == -1);
     assert(!sample.gaps && !sample.late_intervals && !sample.unavailable);
     assert(std::abs(sample.error_ms - 8.366666) < 1e-6);
@@ -277,6 +298,7 @@ int main(int argc, char** argv) {
     assert(sample.unavailable == 1 && !sample.short_intervals);
     assert(std::abs(sample.max_gap_ms - 33.333333) < 1e-6);
     assert(!sample.interval_ns && sample.worst.queued == 5);
+    assert(sample.delivered_ns == 33'333'333);
 
     values[5] = t; // regresses
     values[6] = t + 100'000'000;

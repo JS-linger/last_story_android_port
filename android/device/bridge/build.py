@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the 0.49.3 Android WiiKit launcher from C against the staged CPython 3.14 libraries."""
+"""Build the 0.5.2 Android WiiKit launcher from C against the staged CPython 3.14 libraries."""
 import argparse
 import os
 from pathlib import Path
