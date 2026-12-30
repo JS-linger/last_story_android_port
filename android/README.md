@@ -347,6 +347,8 @@ In a Galaxy S25 Ultra sample from an internal static build, shader parameter upd
 
 ## Optional touch controls
 
+In builds from the current source, **Settings → Touch controls** is now **Settings → Controls**. Turn on **Swap X/Y on controller** for Xbox-style X on the left and Y on top. The touch layout stays the same.
+
 | Launcher choice | In the game |
 | --- | --- |
 | **Auto** (default) | Touch controls appear on a phone. A detected gamepad or a deliberate gamepad input hides them. Tap the display to show them again. |

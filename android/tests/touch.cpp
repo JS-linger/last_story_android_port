@@ -94,6 +94,24 @@ void test_touch() {
     sample(0, 0, 0);
     assert(tls_player_one(pad, true).buttons == b && call(probe) == 0);
 
+    // Only physical X and Y swap. Check chords, a held button, and a
+    // simultaneous touch on the same label before and after a change.
+    constexpr uint32_t x = 0x08, y = 0x20;
+    pad.buttons = a | b | x;
+    assert(tls_player_one(pad, false).buttons == (a | b | x));
+    tls_set_swap_xy(true);
+    assert(tls_player_one(pad, false).buttons == (a | b | y));
+    input(x);
+    assert(tls_player_one(pad, true).buttons == (a | b | x | y));
+    input(0);
+    assert(tls_player_one(pad, true).buttons == (a | b | y));
+    pad.buttons = x | y;
+    assert(tls_player_one(pad, false).buttons == (x | y));
+    pad.buttons = y;
+    assert(tls_player_one(pad, true).buttons == x);
+    tls_set_swap_xy(false);
+    assert(tls_player_one(pad, true).buttons == y);
+
     // KPADReadEx uses the same latch. The two sticks saturate radially.
     tls_touch_input(0xffff, 3, 4, 0, -2, false);
     assert(call(read_ex) == 1 && ld32(scratch) == 0);

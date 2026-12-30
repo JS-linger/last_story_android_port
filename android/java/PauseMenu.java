@@ -45,12 +45,12 @@ final class PauseMenu extends FrameLayout implements InputManager.InputDeviceLis
     private final Paint jewel = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final boolean compact;
     private int mode, size, opacity;
-    private boolean feedback, finished;
+    private boolean feedback, swapXY, finished;
     private TouchOverlay preview;
     private TextView modeHint;
     private SeekBar sizeBar, opacityBar;
     private final Button[] modes = new Button[MODES.length];
-    private Button buzz;
+    private Button buzz, swap;
 
     PauseMenu(Activity host, Intent settings, Runnable resume, Runnable exit, Runnable changed) {
         super(host);
@@ -63,6 +63,7 @@ final class PauseMenu extends FrameLayout implements InputManager.InputDeviceLis
         size = Math.max(85, Math.min(115, settings.getIntExtra(TouchOverlay.SIZE, 100)));
         opacity = Math.max(25, Math.min(100, settings.getIntExtra(TouchOverlay.OPACITY, 60)));
         feedback = settings.getBooleanExtra(TouchOverlay.HAPTICS, true);
+        swapXY = settings.getBooleanExtra(TouchOverlay.SWAP_XY, false);
         devices = host.getSystemService(InputManager.class);
 
         setClickable(true);
@@ -393,6 +394,7 @@ final class PauseMenu extends FrameLayout implements InputManager.InputDeviceLis
         sizeBar = slider(Action.SIZE, "Size", 85, 115, size);
         opacityBar = slider(Action.OPACITY, "Opacity", 25, 100, opacity);
         buzz = row(Action.HAPTICS, "");
+        swap = row(Action.SWAP_XY, "");
         row(Action.BACK, "Done");
         updateControls();
     }
@@ -448,6 +450,7 @@ final class PauseMenu extends FrameLayout implements InputManager.InputDeviceLis
         buzz.setVisibility(enabled ? VISIBLE : GONE);
         preview.feedback(feedback);
         buzz.setText("Haptics     " + (feedback ? "On" : "Off"));
+        swap.setText("Swap X/Y on controller     " + (swapXY ? "On" : "Off"));
     }
 
     private SeekBar slider(Action action, String name, int min, int max, int value) {
@@ -498,9 +501,11 @@ final class PauseMenu extends FrameLayout implements InputManager.InputDeviceLis
         if (mode == settings.getIntExtra(TouchOverlay.MODE, TouchOverlay.AUTO)
                 && size == settings.getIntExtra(TouchOverlay.SIZE, 100)
                 && opacity == settings.getIntExtra(TouchOverlay.OPACITY, 60)
-                && feedback == settings.getBooleanExtra(TouchOverlay.HAPTICS, true)) return;
+                && feedback == settings.getBooleanExtra(TouchOverlay.HAPTICS, true)
+                && swapXY == settings.getBooleanExtra(TouchOverlay.SWAP_XY, false)) return;
         settings.putExtra(TouchOverlay.MODE, mode).putExtra(TouchOverlay.SIZE, size)
-                .putExtra(TouchOverlay.OPACITY, opacity).putExtra(TouchOverlay.HAPTICS, feedback);
+                .putExtra(TouchOverlay.OPACITY, opacity).putExtra(TouchOverlay.HAPTICS, feedback)
+                .putExtra(TouchOverlay.SWAP_XY, swapXY);
         changed.run();
     }
 
@@ -519,6 +524,7 @@ final class PauseMenu extends FrameLayout implements InputManager.InputDeviceLis
                 show(Page.PAUSE);
                 break;
             case HAPTICS: feedback = !feedback; updateControls(); break;
+            case SWAP_XY: swapXY = !swapXY; updateControls(); break;
             case MODE: cycleMode(1); break;
             default: break;
         }
@@ -541,6 +547,7 @@ final class PauseMenu extends FrameLayout implements InputManager.InputDeviceLis
             if (a == Action.MODE) cycleMode(step);
             else if (bar != null) bar.incrementProgressBy(step * 5);
             else if (a == Action.HAPTICS) { feedback = step > 0; updateControls(); }
+            else if (a == Action.SWAP_XY) { swapXY = step > 0; updateControls(); }
         } else {
             highlight(a);
             (a == Action.MODE ? modes[mode] : bar != null ? bar : target).requestFocus();

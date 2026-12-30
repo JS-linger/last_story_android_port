@@ -1,6 +1,10 @@
 #pragma once
 #include "video.h"
 
+// Only remap the physical pad, before adding any touch input.
+void tls_set_swap_xy(bool enabled);
+uint32_t tls_controller_buttons(uint32_t buttons);
+
 // The UI publishes a complete Classic Controller state, with positive Y up.
 // Only a successful KPADRead on channel zero may advance the button latch.
 void tls_touch_input(uint32_t buttons, float lx, float ly, float rx, float ry, bool clear);

@@ -86,6 +86,7 @@ public final class MainActivity extends SDLActivity {
     private boolean playSession, pauseStickHeld;
     private final PauseNavigation.OpenKey pauseKey = new PauseNavigation.OpenKey();
     private static native void nativePlayPaused(boolean paused);
+    private static native void nativeSwapXY(boolean enabled);
     private static native void nativeTouch(int buttons, float lx, float ly, float rx, float ry, boolean clear);
     private static native int nativeColorMode(int mode);
     private static native void nativeTracePoint(float x, float y);
@@ -252,11 +253,12 @@ public final class MainActivity extends SDLActivity {
             if (playSession && Build.VERSION.SDK_INT >= 33)
                 getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                         android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, this::onBackPressed);
-            addTouch();
+            applyControls();
         }
     }
 
-    private void addTouch() {
+    private void applyControls() {
+        nativeSwapXY(getIntent().getBooleanExtra(TouchOverlay.SWAP_XY, false));
         if (getIntent().getIntExtra(TouchOverlay.MODE, TouchOverlay.AUTO) == TouchOverlay.OFF) return;
         touch = new TouchOverlay(this, getIntent(), false, (p, clear) ->
                 nativeTouch(p.buttons, p.left.dx, p.left.dy, p.right.dx, p.right.dy, clear));
@@ -291,7 +293,7 @@ public final class MainActivity extends SDLActivity {
         if (pauseMenu == null || isFinishing() || isDestroyed()) return;
         detach(pauseMenu);
         pauseMenu = null;
-        addTouch(); // apply edits and rescan controllers after sleep/disconnect
+        applyControls(); // apply edits and rescan controllers after sleep/disconnect
         if (mSurface != null) mSurface.requestFocus();
         if (performanceStrip != null) {
             performanceStrip.setVisibility(View.VISIBLE);
@@ -302,14 +304,15 @@ public final class MainActivity extends SDLActivity {
     }
 
     private void controlsChanged() {
-        // The launcher owns SharedPreferences. Return only these four values
+        // The launcher owns SharedPreferences. Return only control settings
         // when the user explicitly leaves the separate :game process.
         Intent current = getIntent();
         setResult(RESULT_OK, new Intent()
                 .putExtra(TouchOverlay.MODE, current.getIntExtra(TouchOverlay.MODE, TouchOverlay.AUTO))
                 .putExtra(TouchOverlay.SIZE, current.getIntExtra(TouchOverlay.SIZE, 100))
                 .putExtra(TouchOverlay.OPACITY, current.getIntExtra(TouchOverlay.OPACITY, 60))
-                .putExtra(TouchOverlay.HAPTICS, current.getBooleanExtra(TouchOverlay.HAPTICS, true)));
+                .putExtra(TouchOverlay.HAPTICS, current.getBooleanExtra(TouchOverlay.HAPTICS, true))
+                .putExtra(TouchOverlay.SWAP_XY, current.getBooleanExtra(TouchOverlay.SWAP_XY, false)));
     }
 
     // A benchmark is launched only in the private :game process. SDL's

@@ -24,6 +24,7 @@ public final class ControlsActivity extends Activity {
     static final String[] MODES = { "Auto", "On", "Off" };
     private static final int INK = 0xff0c1822, PAPER = 0xfffff4d9, SOFT = 0xffb5cdd6, MINT = 0xff97ebe0;
     private final Button[] modeButtons = new Button[3];
+    private Switch swapXY;
     private TextView hint, sample;
     private TouchOverlay overlay;
     private SharedPreferences prefs;
@@ -144,11 +145,20 @@ public final class ControlsActivity extends Activity {
         body.setGravity(Gravity.CENTER);
         body.setPadding(dp(4), dp(6), dp(4), dp(6));
         scroll.addView(body);
+        swapXY = new Switch(this);
+        swapXY.setTextSize(14);
+        swapXY.setTextColor(PAPER);
+        swapXY.setSwitchPadding(dp(8));
+        swapXY.setMinHeight(dp(48));
+        swapXY.setChecked(values.getBooleanExtra(TouchOverlay.SWAP_XY, false));
+        swapXY.setText(controllerLabel(swapXY.isChecked()));
+        swapXY.setOnCheckedChangeListener((v, checked) -> v.setText(controllerLabel(checked)));
+        body.addView(swapXY, -1, -2);
         TextView title = label(body, "Touch controls", 23, PAPER);
         title.setTypeface(Typeface.SERIF);
         sample = label(body, "Try the sticks and buttons", 13, MINT);
         sample.setSingleLine(true);
-        sample.setPadding(0, dp(3), 0, dp(12));
+        sample.setPadding(0, dp(3), 0, dp(6));
         LinearLayout modes = new LinearLayout(this);
         body.addView(modes, -1, -2);
         for (int i = 0; i < MODES.length; i++) {
@@ -181,18 +191,23 @@ public final class ControlsActivity extends Activity {
             if (width != box.width) { box.width = width; scroll.setLayoutParams(box); }
         });
         setContentView(root);
-        modeButtons[mode].requestFocus();
+        swapXY.requestFocus();
+    }
+
+    private static String controllerLabel(boolean swapped) {
+        return "Swap X/Y on controller\n" + (swapped ? "X on the left  ·  Y on top" : "X on top  ·  Y on the left");
     }
 
     @Override protected void onPause() {
         overlay.reset();
         prefs.edit().putInt(TouchOverlay.MODE, mode).putInt(TouchOverlay.SIZE, size)
-                .putInt(TouchOverlay.OPACITY, opacity).putBoolean(TouchOverlay.HAPTICS, feedback).apply();
+                .putInt(TouchOverlay.OPACITY, opacity).putBoolean(TouchOverlay.HAPTICS, feedback)
+                .putBoolean(TouchOverlay.SWAP_XY, swapXY.isChecked()).apply();
         super.onPause();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_A) {
-            if (getCurrentFocus() == null) modeButtons[mode].requestFocusFromTouch();
+            if (getCurrentFocus() == null) swapXY.requestFocusFromTouch();
             super.dispatchKeyEvent(ImportActivity.confirmKey(e));
             return true;
         }

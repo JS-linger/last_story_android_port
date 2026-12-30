@@ -1604,7 +1604,7 @@ index 7f75a01..97c3b49 100644
  std::atomic<bool> want_relative{false};
  std::mutex motion_mx;
  float motion_x = 0, motion_y = 0;
-@@ -5164,9 +5573,25 @@ PadState video_pad() {
+@@ -5164,9 +5573,28 @@ PadState video_pad() {
      std::lock_guard<std::mutex> lk(pad_mx);
      return pad;
  }
@@ -1613,6 +1613,9 @@ index 7f75a01..97c3b49 100644
 -    return chan >= 0 && chan < 4 ? classic[chan] : ClassicState{};
 +#ifdef TLS_PORTABLE
 +ClassicState tls_player_one(ClassicState physical, bool kpad_read) {
++    // Android passes --input pad. Remap after the pause filter, while
++    // held buttons still have their original identities in the filter.
++    physical.buttons = tls_controller_buttons(physical.buttons);
 +    merge(physical, tls_touch_state(kpad_read));
 +    return physical;
 +}

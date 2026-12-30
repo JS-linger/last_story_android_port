@@ -20,5 +20,6 @@ mapfile -d '' objects < <(find "$host/runtime/CMakeFiles/"{wiikit_core,wiikit_hw
     -lGLESv2 -lEGL -L"$host/lib" -Wl,-rpath,"$host/lib" -lSDL3 -o "$out/check"
 export SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1
 export WIIKIT_OLD_PRESENT=1
+cp config/keys-confirm-a.txt "$out/keys.txt"
 cd "$out"
 timeout 16s "$out/check"

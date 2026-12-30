@@ -2,6 +2,7 @@
 // stays plugged in when the overlay is hidden or a physical pad disconnects.
 #include "touch.h"
 #include "rt.h"
+#include <atomic>
 #include <cmath>
 #include <mutex>
 #ifdef __ANDROID__
@@ -9,6 +10,7 @@
 #endif
 
 namespace {
+std::atomic<bool> swap_xy{false};
 std::mutex lock;
 ClassicState live;
 constexpr uint32_t left = 0x2000, right = 0x0200, valid = 0xf6ff; // exclude Home and reserved bit
@@ -21,6 +23,18 @@ void normalize(float& x, float& y) {
     if (!std::isfinite(length)) x = y = 0;
     else if (length > 1) { x /= length; y /= length; }
 }
+}
+
+void tls_set_swap_xy(bool enabled) {
+    swap_xy.store(enabled, std::memory_order_relaxed);
+}
+
+uint32_t tls_controller_buttons(uint32_t buttons) {
+    constexpr uint32_t x = 0x0008, y = 0x0020;
+    const uint32_t xy = buttons & (x | y);
+    if (swap_xy.load(std::memory_order_relaxed) && (xy == x || xy == y))
+        buttons ^= x | y;
+    return buttons;
 }
 
 void tls_touch_input(uint32_t buttons, float lx, float ly, float rx, float ry, bool clear) {
@@ -63,6 +77,11 @@ ClassicState tls_touch_state(bool kpad_read) {
 }
 
 #ifdef __ANDROID__
+extern "C" JNIEXPORT void JNICALL
+Java_org_laststory_nativeport_MainActivity_nativeSwapXY(JNIEnv*, jclass, jboolean enabled) {
+    tls_set_swap_xy(enabled != JNI_FALSE);
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_org_laststory_nativeport_MainActivity_nativeTouch(
         JNIEnv*, jclass, jint buttons, jfloat lx, jfloat ly, jfloat rx, jfloat ry, jboolean clear) {

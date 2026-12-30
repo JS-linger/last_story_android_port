@@ -3,7 +3,7 @@ package org.laststory.nativeport;
 /** Input state shared by touch, physical buttons and analog navigation. */
 final class PauseNavigation {
     enum Page { PAUSE, CONTROLS, CONFIRM }
-    enum Action { RESUME, CONTROLS, LEAVE, MODE, SIZE, OPACITY, HAPTICS, BACK, END }
+    enum Action { RESUME, CONTROLS, LEAVE, MODE, SIZE, OPACITY, HAPTICS, SWAP_XY, BACK, END }
 
     // A legacy keyboard or controller Back can be cancelled or repeated.
     // Android gesture callbacks, in contrast, signal only completed gestures.
@@ -22,8 +22,8 @@ final class PauseNavigation {
     }
 
     private static final Action[] ROOT = {Action.RESUME, Action.CONTROLS, Action.LEAVE};
-    private static final Action[] SETTINGS = {Action.MODE, Action.SIZE, Action.OPACITY, Action.HAPTICS, Action.BACK};
-    private static final Action[] CONTROLLER = {Action.MODE, Action.BACK};
+    private static final Action[] SETTINGS = {Action.MODE, Action.SIZE, Action.OPACITY, Action.HAPTICS, Action.SWAP_XY, Action.BACK};
+    private static final Action[] CONTROLLER = {Action.MODE, Action.SWAP_XY, Action.BACK};
     private static final Action[] CONFIRM = {Action.BACK, Action.END};
 
     static final int UP = -1, DOWN = 1, LEFT = -2, RIGHT = 2;

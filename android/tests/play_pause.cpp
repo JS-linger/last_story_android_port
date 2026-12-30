@@ -55,6 +55,10 @@ int main() {
         };
         auto stick = [pad](int v) { assert(SDL_SetJoystickVirtualAxis(pad, SDL_GAMEPAD_AXIS_LEFTX, v)); };
         until([&] { return state().connected; });
+        key(SDL_GAMEPAD_BUTTON_SOUTH, true);
+        key(SDL_GAMEPAD_BUTTON_NORTH, true);
+        until([&] { return state().buttons == (CL_A | CL_X); });
+        key(SDL_GAMEPAD_BUTTON_SOUTH, false);
         key(SDL_GAMEPAD_BUTTON_START, true);
         key(SDL_GAMEPAD_BUTTON_BACK, true);
         stick(26000);
@@ -64,6 +68,7 @@ int main() {
         key(SDL_GAMEPAD_BUTTON_RIGHT_STICK, true);
         until([&] { return tls_play::parked && !state().buttons && !state().lx; });
         assert(menus == 1 && frozen);
+        tls_set_swap_xy(true); // The held top button stays suppressed until release.
         key(SDL_GAMEPAD_BUTTON_LEFT_STICK, false);
         key(SDL_GAMEPAD_BUTTON_RIGHT_STICK, false);
         std::this_thread::sleep_for(45ms);
@@ -71,6 +76,15 @@ int main() {
         until([] { return !frozen; });
         std::this_thread::sleep_for(30ms);
         assert(!state().buttons && !state().lx);
+        key(SDL_GAMEPAD_BUTTON_NORTH, false);
+        key(SDL_GAMEPAD_BUTTON_WEST, true);
+        until([&] { return state().buttons == CL_X; });
+        key(SDL_GAMEPAD_BUTTON_WEST, false);
+        key(SDL_GAMEPAD_BUTTON_NORTH, true);
+        key(SDL_GAMEPAD_BUTTON_EAST, true);
+        until([&] { return state().buttons == (CL_Y | CL_B); });
+        key(SDL_GAMEPAD_BUTTON_NORTH, false);
+        key(SDL_GAMEPAD_BUTTON_EAST, false);
         key(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true);
         until([&] { return state().buttons == CL_L && state().lt == 1; });
         key(SDL_GAMEPAD_BUTTON_START, false);

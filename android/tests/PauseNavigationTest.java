@@ -41,11 +41,15 @@ public final class PauseNavigationTest {
         check(n.back() == Action.BACK && n.current() == Action.MODE);
         n.touchEnabled(false);
         n.step(DOWN, 240);
+        check(n.current() == Action.SWAP_XY);
+        n.step(DOWN, 320);
         check(n.current() == Action.BACK);
-        n.step(UP, 280);
+        n.step(UP, 400);
+        check(n.current() == Action.SWAP_XY);
+        n.step(UP, 480);
         check(n.current() == Action.MODE);
         n.touchEnabled(true);
-        for (Action row : new Action[]{Action.SIZE, Action.OPACITY, Action.HAPTICS, Action.BACK}) {
+        for (Action row : new Action[]{Action.SIZE, Action.OPACITY, Action.HAPTICS, Action.SWAP_XY, Action.BACK}) {
             n.step(DOWN, 300 + row.ordinal() * 100);
             check(n.current() == row);
         }

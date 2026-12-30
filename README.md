@@ -96,8 +96,9 @@ The 0.44 installer has been tested on a physical Android device. Japanese voices
 
 | Action | How to do it |
 | --- | --- |
-| Use a handheld or gamepad | Leave **Settings → Touch controls** on **Auto** to hide the overlay when a controller connects. |
-| Play by touch | Adjust size, opacity and haptics under **Touch controls**. Tap the eye to hide the overlay and tap the screen to bring it back. |
+| Use a handheld or gamepad | Leave touch controls on **Auto** to hide the overlay when a controller connects. |
+| Swap X and Y (source builds) | In **Settings → Controls** or **Pause → Controls**, turn on **Swap X/Y on controller** for Xbox-style X on the left and Y on top. A/B and touch buttons stay the same. |
+| Play by touch | Adjust size, opacity and haptics under **Settings → Touch controls** (**Controls** in source builds). Tap the eye to hide the overlay and tap the screen to bring it back. |
 | Pause | Press Android Back, swipe in from the edge, tap the pause icon or click both sticks together. |
 | Navigate menus | Use the D-pad and A to select, B to go back, or tap the fixed **Back** button in Settings and Advanced. |
 | Exit safely | Save in the game, pause, then choose **Return to launcher** and confirm. Pausing does not create a save state. |

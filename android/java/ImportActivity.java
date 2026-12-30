@@ -464,6 +464,8 @@ public final class ImportActivity extends Activity {
                 if (opacity >= 25 && opacity <= 100) edit.putInt(TouchOverlay.OPACITY, opacity);
                 if (data.hasExtra(TouchOverlay.HAPTICS))
                     edit.putBoolean(TouchOverlay.HAPTICS, data.getBooleanExtra(TouchOverlay.HAPTICS, true));
+                if (data.hasExtra(TouchOverlay.SWAP_XY))
+                    edit.putBoolean(TouchOverlay.SWAP_XY, data.getBooleanExtra(TouchOverlay.SWAP_XY, false));
                 edit.apply();
             }
             return;
@@ -988,7 +990,7 @@ public final class ImportActivity extends Activity {
         graphics = button(options, "Graphics", false, this::graphicsSettings);
         if (BuildVariant.DEVICE) audio = button(options, "Audio", false, this::audioSettings);
         voices = button(options, VOICE_OPTION, false, this::voiceSettings);
-        controls = button(options, "Touch controls", false, () -> {
+        controls = button(options, "Controls", false, () -> {
             if (!task.status().busy) startActivity(new Intent(this, ControlsActivity.class));
         });
         files = button(options, "Game files", false, this::gameFiles);

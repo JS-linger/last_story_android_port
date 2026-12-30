@@ -28,6 +28,8 @@ In **Settings** and **Advanced**, **Back** stays in the top left as you scroll. 
 
 ## Pause and controls
 
+**Source builds after 0.45** add **Swap X/Y on controller** in **Settings → Controls** and **Pause → Controls**. Leave it off for X on top and Y on the left, or turn it on for X on the left and Y on top. This applies to physical controllers, including built-in handheld controls. A/B and the touchscreen layout stay the same. The 0.45 APK calls the launcher page **Touch controls** and has no swap option.
+
 During regular Play, swipe in from an Android Back edge, press Back or Escape, tap the pause icon next to the eye, or click both sticks together (L3 + R3). Guide also works when the system passes it through. Start and Select remain + and −. B keeps its in-game action.
 
 - Use the D-pad or left stick to navigate, A to select and B to go back. Back or B from the main pause screen resumes. In a submenu either returns one level.
@@ -116,7 +118,8 @@ The largest centre error across these fixtures fell from 58.294 to 0.049 interna
 
 ## Before public distribution
 
-- After installing the game, open **Settings** on a compact landscape screen or with large text. Start a swipe on **Touch controls**, scroll down to **Advanced** and tap it. Check that **Back** stays visible and that the D-pad reaches the last item on each page.
+- After installing the game, open **Settings** on a compact landscape screen or with large text. Start a swipe on **Controls**, scroll down to **Advanced** and tap it. Check that **Back** stays visible and that the D-pad reaches the last item on each page.
+- With touch controls off, change **Swap X/Y on controller** while paused and resume. Check both physical buttons, return to the launcher and confirm the setting survives another launch. Enable touch controls and check that the on-screen X and Y still match their labels.
 - Update an existing 0.44 installation with a valid cache. Check for **Updated using cached ARM64 code**, load a save in English, then [test Japanese playback and switching](../undub/README.md#check-playback).
 - Test the exact release-signed APK on hardware. Verify fresh import, cancellation, recovery, save restoration, touch and handheld controls, audio, restart and longer gameplay outside the benchmark route.
 - Back up the external signing key. Verify the published certificate and keep the signed file checksum separate from the unsigned one.
