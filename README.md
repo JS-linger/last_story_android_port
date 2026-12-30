@@ -10,9 +10,9 @@ Run *The Last Story* natively on an Android phone or handheld. The app compiles 
 
 **You need your own US Wii copy of the game.** Neither the APK nor the source ZIP includes the game, its assets or a precompiled translation of its executable.
 
-**New in 0.47** · [Primitive restart](#primitive-restart) is on by default. It reduces the number of graphics calls in busy scenes without changing resolution or image quality.
+**First full release · v0.49.3** — Smooth 60 now keeps character shadows in step with the player. The update also improves motion on equipment, animated meshes and lighting. [How the shadow fix works](android/device/SHADOW493.md)
 
-**[Download the signed ARM64 APK](https://github.com/JS-linger/last_story_android_port/releases)** · Open **Assets** on the newest pre-release and select the `.apk` file. The checksum is listed alongside it.
+**[Download the signed ARM64 APK](https://github.com/JS-linger/last_story_android_port/releases/download/v0.49.3/The-Last-Story-Native-0.49.3-arm64-v8a.apk)** · [SHA-256](https://github.com/JS-linger/last_story_android_port/releases/download/v0.49.3/The-Last-Story-Native-0.49.3-arm64-v8a.apk.sha256) · [Release notes](https://github.com/JS-linger/last_story_android_port/releases/tag/v0.49.3)
 
 [Smooth 60](#smooth-60) · [Getting started](#getting-started) · [Japanese voices](#japanese-voices-undub) · [HD textures](#hd-textures) · [Device testing](#device-testing) · [Controls and saves](#controls-and-saves) · [Developer guide](#developer-guide)
 
@@ -46,7 +46,7 @@ The **1080p+ / 60** preset selects Smooth 60. **Use regular Play to keep your pr
 
 ## Getting started
 
-**Updating from 0.44, 0.45 or 0.46?** Install the newer signed APK over **The Last Story Native**. Keep your app data to preserve your game, saves and settings. Wait for **Play** while the launcher links the new runtime with your [cached ARM64 code](android/device/README.md#arm64-cache). A missing or invalid cache can trigger a full compile.
+**Updating from 0.44 through 0.47?** Install the newer signed APK over **The Last Story Native**. Keep your app data to preserve your game, saves and settings. Wait for **Play** while the launcher links the new runtime with your [cached ARM64 code](android/device/README.md#arm64-cache). A missing or invalid cache can trigger a full compile.
 
 ### First installation
 
@@ -69,7 +69,7 @@ The app reuses the compiled library on later launches. Compatible updates can re
 
 ## Japanese voices (UNDUB)
 
-**Experimental since 0.45.** Play with Japanese voices and English subtitles. English voices are the default. The patch also changes some character names. Both languages use the same regular saves.
+Play with Japanese voices and English subtitles. English voices are the default. The patch also changes some character names. Both languages use the same regular saves.
 
 1. Once **Play** is available, open **Settings → Japanese voices · Experimental → Choose folder**.
 2. Select your unpacked **UNDUB v1.2** folder containing `data`, or the complete `undub` folder from PC SETUP. Allow about **2.5 GB** of extra internal storage.
@@ -81,7 +81,7 @@ Thanks to the creators of *The Last Story UNDUB v1.2* for the original Wii patch
 
 ## HD textures
 
-**Experimental.** Once **Play** is available, open **Settings → HD textures → Choose folder**. Select an extracted Dolphin pack for *The Last Story* containing `tex1_*.dds` files. Allow enough free space for a private copy. ZIP archives and PNG textures are unsupported.
+Once **Play** is available, open **Settings → HD textures → Choose folder**. Select an extracted Dolphin pack for *The Last Story* containing `tex1_*.dds` files. Allow enough free space for a private copy. ZIP archives and PNG textures are unsupported.
 
 Start **Play** to use the pack. The game keeps its original art wherever the pack has no match. After playing, look for **HD textures · In use** under **Settings → Advanced → Last performance**. To compare, return to **HD textures** and select **Use original textures**. Switching takes effect on your next launch without recompiling. [Supported files and troubleshooting](android/README.md#hd-texture-packs)
 
@@ -132,15 +132,17 @@ Open **Settings → Advanced → Last performance** before starting another sess
 
 **Settings → Advanced → Benchmark** runs a short route with cutscenes, fast-forwarding and a return to gameplay. Optional visual traces can contain game images, player names and dialogue. Keep them private. Please leave game files, compiled libraries, keys and saves out of bug reports.
 
+For a vibrating shadow, pause while moving and choose **Return to launcher → End session**. Before starting another session, choose **Settings → Advanced → Save shadow replay → Save ZIP**. This optional export contains numerical drawing and motion data. It excludes images, audio, game files and saves.
+
 ## Developer guide
 
 This source snapshot uses [laststory-native at `6d0d6e5`](https://github.com/thebradshaw/laststory-native/tree/6d0d6e52b1106e3023b72117ee125711361c5a50) and [WiiKit at `241ab87`](https://github.com/vs-sr-dev/wiikit/tree/241ab87091571df299196d1064eb2791d111eeed). The build applies the [PC runtime patch](patches/wiikit-local.patch) before the Android patches.
 
-To build 0.47, use the matching Git tag or GitHub’s automatic **Source code (zip)** under the release’s **Assets**. The repository includes the pinned WiiKit files. The player supplies the game after installation.
+To build 0.49.3, use the matching Git tag or GitHub’s automatic **Source code (zip)** under the release’s **Assets**. The repository includes the pinned WiiKit files. The player supplies the game after installation.
 
-- [Sign the 0.47 update on Windows](SIGNING.md). Put [the portable signer](Sign-LastStory-0.47.cmd) beside the matching unsigned APK and double-click it. Updates to public installs require the original release key.
+- [Sign the 0.49.3 update on Windows](SIGNING.md). Put [the portable signer](Sign-LastStory-0.49.3.cmd) beside the matching unsigned APK and double-click it. Updates to public installs require the original release key.
 - [Build and sign the ARM64 installer](SIGNING.md). On Linux x86-64 or Ubuntu under WSL2, prepare the SDK and run `python3 android/device/build_device.py`. Sign the resulting aligned APK with your own key. Release signing is separate from compilation.
-- [On-device compiler](android/device/README.md#rebuilding-the-preview). All project-specific code, including the Java compiler driver, native launcher and 32 link objects, builds from source. The installer bundles [pinned LLVM and Python tools](android/device/toolchain/README.md) so the phone can compile offline.
+- [On-device compiler](android/device/README.md#rebuilding-the-release). All project-specific code, including the Java compiler driver, native launcher and 32 link objects, builds from source. The installer bundles [pinned LLVM and Python tools](android/device/toolchain/README.md) so the phone can compile offline.
 - [Run the host and renderer tests](android/device/README.md#verification). Start with `bash android/tests/source.sh`. The optional ARM64 test runs the packaged translator, compiler and linker on a synthetic example.
 - [Other developer variants](android/README.md#optional-developer-builds-on-a-pc). The desktop-compiled and [hybrid](android/PUBLIC.md) workflows produce different packages. Keep personal static builds private.
 

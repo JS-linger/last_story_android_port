@@ -1,6 +1,6 @@
 # Smooth 60 on Android 0.49
 
-Private interpolation test based on the public 0.47 source. The 0.48 character shadow fix is included. No game data is supplied. The game still updates at 30 Hz.
+These changes are included in [0.49.3](SHADOW493.md), which also fixes motion on simplified shadow models. No game data is supplied. The game still updates at 30 Hz.
 
 ## Reproduce a comparison
 
@@ -8,7 +8,7 @@ Use normal Play at your usual resolution with Smooth 60 and Improved motion inte
 
 | Interpolation refinements | Interpolate character shadows | Expected motion |
 | --- | --- | --- |
-| On | On | 0.49 with the original 0.48 caster correction and new attachment and joint checks |
+| On | On | Current shadow, joint, attachment and geometry corrections |
 | Off | On | 0.48 comparison |
 | Off | Off | 0.47 comparison |
 | On | Off | 0.49 geometry, lighting and camera changes with original caster behaviour |
@@ -56,7 +56,7 @@ The nine audit captures with refinements off matched the 0.48 sample values. The
 
 ## Developer reproduction
 
-Apply the included source patch to the public v0.47 tree. The patch already includes 0.48. Follow the device build guide and add the optional flag `--motion-test` to produce the separate test package. With the host dependencies installed, run the following at the repository root.
+Use the tagged [device source](README.md#rebuilding-the-release). With the host dependencies installed, run the following at the repository root.
 
 ```sh
 python3 android/build.py --portable --host-test

@@ -1,5 +1,7 @@
 # Android 0.49.2 shadow replay
 
+> Historical test notes. For the released fix and current instructions, see [0.49.3 player shadows](SHADOW493.md).
+
 This private build keeps 0.49.1 motion behaviour and adds a local diagnostic for the shadow that vibrates during the bridge run. It records numerical data about the shadow transforms and projection so the same motion can be studied offline. The recording contains no images, game audio or saves. Nothing is sent automatically.
 
 ## Install over the existing release

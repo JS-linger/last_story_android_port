@@ -1,10 +1,10 @@
-# Japanese voices on Android · Experimental
+# Japanese voices on Android
 
 Japanese voices with English subtitles are available from 0.45 onwards. You supply the game and the UNDUB v1.2 patch. English is the default. Switching languages keeps your regular saves.
 
 Thanks to the creators of *The Last Story UNDUB v1.2* for the original Wii patch. **Vibe Slop Studios** and contributors added the [SETUP installer](https://github.com/thebradshaw/laststory-native/blob/6d0d6e52b1106e3023b72117ee125711361c5a50/setup/work.cpp#L301-L359) and [file overlay](https://github.com/thebradshaw/laststory-native/blob/6d0d6e52b1106e3023b72117ee125711361c5a50/docs/60fps.md#build-55-the-undub-patch-and-the-battle-start-label) to the PC port. **JS-linger** adapted that work for Android so you can install the patch directly on your device.
 
-**Updating from 0.44 or 0.45?** [Update in place](../device/README.md#installation) and keep your app data. The launcher can reuse a valid ARM64 cache.
+[Update to 0.49.3 in place](../device/README.md#update-in-place) to keep your installed game, voice selection and saves. The launcher can reuse a valid ARM64 cache.
 
 ## Install the patch
 
@@ -24,7 +24,7 @@ You can delete the external patch copy after the import succeeds. The launcher u
 
 Return to the launcher, open **Settings → Japanese voices** and choose **Switch to English** or **Switch to Japanese**. The selection applies the next time you choose **Play**. Switching does not require importing or compiling the game again.
 
-**Remove patch** deletes the private copy and restores English. **Replace patch** stages a new copy first. If validation fails or you cancel, the installed copy and previous language choice are preserved. Benchmarks, diagnostic runs, traces and Test Native 60 continue to use the original game files.
+**Remove patch** deletes the private copy and restores English. **Replace patch** stages a new copy first. If validation fails or you cancel, the installed copy and previous language choice are preserved. Regular **Play** keeps your language selection during [shadow replay capture](../device/README.md#character-shadows). Benchmarks, diagnostics, the two **Record** modes and **Test Native 60** use the original game files.
 
 ## Check playback
 

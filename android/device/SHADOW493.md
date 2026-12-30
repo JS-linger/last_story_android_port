@@ -1,14 +1,12 @@
 # Android 0.49.3 · Player shadow interpolation
 
-This private update addresses the missing body-shadow midpoints in the Odin 3 bridge capture. It keeps the 0.49.2 signature requirement, app ID and game-code cache format. The build contains the runtime and compiler. It includes no game or user recording.
+The first full Android release fixes the vibrating player shadow seen on the stone bridge in Smooth 60. The corrected motion was confirmed in gameplay on an Odin 3. See the [interpolation changes](SMOOTH49.md) for the rest of this update.
 
-## Install and check
+## Check a shadow in gameplay
 
-1. Save and exit the game. Keep the installed app, game import and cache in place.
-2. On your Windows PC, extract the kit and double-click **Sign-LastStory-0.49.3.cmd**. Use the same release key and keep the key and password private.
-3. After signing and verification, transfer **The-Last-Story-Native-0.49.3-arm64-v8a.apk** and install it over the existing app. Version code 54 normally prevents an in-place downgrade. The app can relink a valid ARM64 object cache and may recompile if it is unavailable.
-4. Use normal Play with your previous settings. Leave Smooth 60, improved motion, shadow interpolation and refinements enabled. Run along the bridge and watch whether the body shadow moves smoothly with the player and sword.
-5. Only if the problem remains, pause during movement and choose **Return to launcher → End session**. Use **Settings → Advanced → Save shadow replay → Save ZIP** before starting another session. The ZIP contains numerical rendering data only. You choose where to save it.
+1. [Install the signed release](README.md#installation). Keep your saves, import, settings and cache in place.
+2. Use ordinary **Play** with **Smooth 60**, **Improved motion interpolation**, **Interpolate character shadows** and **Interpolation refinements** enabled. Run along the bridge and check that the body shadow moves smoothly with the player and sword.
+3. If the problem persists, pause during movement and select **Return to launcher → End session**. Before playing again, choose **Settings → Advanced → Save shadow replay → Save ZIP**. The export contains numerical drawing data and excludes screenshots, audio and saves. Nothing is sent automatically.
 
 ## Evidence from the 0.49.2 recording
 
@@ -40,11 +38,11 @@ The recording covers deceleration and idle animation. It contains 15 updates wit
 
 A separate controlled test added camera-following travel in both directions to the recorded pose pairs. Four variants used approximately one or two world units of displacement per real tick. All 576 body draw attempts interpolated. A projection check compared 912 joint origins per variant with the world-space midpoint on a flat ground plane at the actor's feet. At the larger displacement, the estimated vertical RMS deviation fell from roughly 16–17 pixels to below 0.01 pixel. These are analytical results using synthetic translation at 1080p. They do not measure a visible shadow edge on the Odin.
 
-Offscreen GLES tests exercised a moving camera and light, multiple shapes of one attachment, duplicate camera aliases, a body part drawn before the matching sibling and six rejection cases. The two positive cases kept the tracked marker stationary on all interpolated and real frames. No physical-device confirmation or device performance result is available for this revision.
+Offscreen GLES tests exercised a moving camera and light, multiple shapes of one attachment, duplicate camera aliases, a body part drawn before the matching sibling and six rejection cases. The two positive cases kept the tracked marker stationary on all interpolated and real frames. The on-device visual check confirmed the fix. There is no new device performance benchmark for this revision.
 
 ## Source and replay
 
-Apply **Shadow-0.49.3.patch** once to a clean [v0.47 tree](https://github.com/JS-linger/last_story_android_port/releases/tag/v0.47). It includes the cumulative runtime, launcher and test changes. After staging the portable host runtime, run the following from the source root on Linux.
+Use the tagged [v0.49.3 source tree](https://github.com/JS-linger/last_story_android_port/tree/v0.49.3). No separate patch is needed. After staging the portable host runtime, run the following from the source root on Linux.
 
 ```sh
 bash android/tests/shadow_replay.sh /tmp/tls-replay

@@ -1,5 +1,7 @@
 # Smooth 60 shadow test 0.49.1
 
+> Historical test notes. For the released fix and current instructions, see [0.49.3 player shadows](SHADOW493.md).
+
 This private test includes 0.48 and 0.49. Both new corrections require Improved motion interpolation, Interpolate character shadows and Interpolation refinements. It leaves the 30 Hz game update, real pictures, resolution and HQ shadow setting alone.
 
 ## On the Odin 3

@@ -1,18 +1,35 @@
-# The Last Story Native 0.47 · Android pre-release
+# The Last Story Native 0.49.3 · Android
+
+This is the first full Android release. It compiles the US Wii game on your device and includes the [Smooth 60 shadow fix](#character-shadows) confirmed on the AYN Odin 3.
 
 ## Installation
 
-**Updating from 0.44, 0.45 or 0.46** — Save in the game, exit to the launcher and install the signed 0.47 APK over the existing app. Keep app data intact. Updates require the same app ID (`org.laststory.nativeport.wiikit.portable`) and signing certificate. Saves and settings carry over automatically. A manual backup is optional.
+### Update in place
 
-Open the launcher and wait for **Play**. It checks your existing game and links the new runtime with your [cached ARM64 code](#arm64-cache). Leave at least 512 MiB free for the compiler check. An intact cache avoids a full compile. If the cache is missing or fails verification, the launcher can rebuild from the installed game. **Recompile on device** forces a full build, so skip it for a normal update.
+1. Save in the game and return to the launcher. Keep the installed app and its data. You can [back up your saves](../SAVES.md) before updating.
+2. Install `The-Last-Story-Native-0.49.3-arm64-v8a.apk` over the existing app. The update requires the same app ID (`org.laststory.nativeport.wiikit.portable`) and signing certificate. This includes the public builds from 0.44 onwards and compatible test updates. If you already have the signed 0.49.3 build with version code **54**, you can keep it.
+3. Open the launcher and wait for **Play**. Your saves and settings carry over. Leave at least 512 MiB free for the compiler check. The launcher can relink [cached ARM64 code](#arm64-cache) or rebuild from the existing import if the cache is missing or invalid. Skip **Recompile on device** for a routine update.
 
-**First installation** — Install a signed ARM64 APK on Android 9 or newer with OpenGL ES 3.2. Choose your own US RVZ (disc ID `SLSEXJ`). Keep the launcher open for extraction and compilation. Allow about 6 GB of internal storage in addition to your RVZ. The launcher will enable **Play** when preparation finishes.
+A separate test app with a different package ID has its own storage. Use the [save transfer guide](../SAVES.md) to move progress to the public edition.
 
-**Japanese voices (experimental)** — English is the default. Once **Play** is available, import your own [UNDUB v1.2 patch or prepared PC folder](../undub/README.md) under **Settings → Japanese voices**. Allow an extra 2.5 GB for the installed patch. You can switch languages without recompiling.
+### First installation
 
-**HD textures (experimental)** — Open **Settings → HD textures → Choose folder** and select your [extracted Dolphin DDS pack](../README.md#hd-texture-packs). Allow space for a private copy. Start **Play**, then return to **Settings → Advanced → Last performance** to check for **HD textures · In use**.
+1. Install the signed ARM64 APK on Android 9 or newer with OpenGL ES 3.2. Allow about 6 GB of internal storage in addition to your RVZ.
+2. Tap **Choose RVZ** and select your own unmodified US Wii game (disc ID `SLSEXJ`). Keep the launcher open during extraction and compilation.
+3. Once **Play** is available, choose **Settings → Graphics → 1080p+ / 60 → Save** for the 3× Smooth 60 preset, then tap **Play**.
 
-**Primitive restart** is on by default. To check how the renderer groups draw calls, open **Settings → Advanced → Last performance** after playing. [Testing and troubleshooting](RESTART.md)
+### Optional voices and textures
+
+- **Japanese voices**. English is the default. After game import, select **Settings → Japanese voices · Experimental → Choose folder** and import your [UNDUB v1.2 patch or prepared PC folder](../undub/README.md). Allow an extra 2.5 GB for the installed patch. Switching languages keeps your saves and requires no recompilation.
+- **HD textures**. Open **Settings → HD textures · Experimental → Choose folder** and select your [extracted Dolphin DDS pack](../README.md#hd-texture-packs). Allow space for a private copy. Start **Play**, then return to **Settings → Advanced → Last performance** to check for **HD textures · In use**.
+
+## Character shadows
+
+Previously, the camera and equipment could move halfway between game updates while the body shadow jumped ahead to the next pose. Replaying the Odin 3 bridge recording with the fix interpolated all 144 previously missed body draws and left all 192 equipment draws unchanged. A separate check on the handheld confirmed that the visible vibration was gone on that route.
+
+Use **Smooth 60** and leave **Improved motion interpolation**, **Interpolate character shadows** and **Interpolation refinements** on under **Settings → Advanced → Performance**. The separate **HQ shadows** graphics option controls shadow quality. The fix also works with it off.
+
+If a shadow still vibrates, use normal **Play** with the shadow in view for a few seconds. Pause, select **Return to launcher → End session**, then open **Settings → Advanced → Save shadow replay → Save ZIP** before playing again. The app keeps up to 48 recent updates locally. The ZIP contains numerical drawing and motion data and excludes images, audio and saves. You decide whether to share it.
 
 ## Audio
 
@@ -55,6 +72,7 @@ A changed translator, compiler, flags, target, headers, missing key or invalid o
 
 Use **Play** with 3× Smooth 60. It targets 30 game updates per second with an interpolated picture between updates. Existing graphics settings carry over. No manual shader warm-up is required. Choose **Settings → Graphics** to change the picture or turn on the FPS display for the next launch. The following tools are under **Settings → Advanced**.
 
+- **Primitive restart** is on by default. After playing, open **Last performance** to inspect [draw call grouping](RESTART.md).
 - **Performance → Improved motion interpolation** is on by default. It checks the common pivot of moving equipment during ordinary Play, including the first stride after a pause. Turn it off, save and start Play again to use baseline position matching without recompiling. This also disables the weapon and joint corrections. Compare regular Play sessions at the same graphics settings. Benchmark uses its own presets.
 - **Record frame timings and motion samples** saves timing data during dedicated presentation. With Improved motion on, ordinary Play also stores up to 256 numerical samples of interpolated draws locally. To share a run, exit to **Last performance → Export trace → Save ZIP** before the next Play. Choose **Without images** if offered. This works without marking a glitch or recording images. Nothing is sent automatically. Turning timing collection off leaves the correction enabled.
 - **Prepare shaders before play** loads existing programs. A sparse installation starts by compiling directly, then unlocks background compilation when 96 program sources are available. First-use stutters are still possible.
@@ -64,7 +82,9 @@ Use **Play** with 3× Smooth 60. It targets 30 game updates per second with an i
 - **Performance → Record… → Visual glitch → Play and record** records up to 200 game images at 320×180 in about 44 MiB. Normal play leaves this off. Tap **Mark** as soon as a visual error appears. The first mark keeps recent images and about half a second afterward. Timing collection stops before it would overwrite that clip. Play can continue. Exit and choose **Last performance → Export trace** with thumbnails. Images may show names and dialogue. Recording can affect performance.
 - **Benchmark** runs its own preparation route. Each measured pass receives a fresh copy. After a completed suite, the launcher copies new, verified preparation sources to the normal cache. Timed runs never seed one another. The scripted gameplay segment lasts about ten seconds. Sustained gameplay needs separate evaluation.
 
-## Rebuilding the preview
+<a id="rebuilding-the-preview"></a>
+
+## Rebuilding the release
 
 Use Linux x86-64 or WSL2, Python 3.12+, Git, JDK 21, CMake, Ninja, GNU Make, dpkg, Android SDK Platform 36, Build Tools 36.0.0 and NDK r28c. Follow the [build and signing guide](../../SIGNING.md) for the complete setup. From the repository root, run
 
@@ -72,7 +92,7 @@ Use Linux x86-64 or WSL2, Python 3.12+, Git, JDK 21, CMake, Ninja, GNU Make, dpk
 python3 android/device/build_device.py
 ```
 
-The builder writes an aligned, unsigned `build/android/device/The-Last-Story-Native-0.47-arm64-v8a-unsigned.apk`. No APK, translated gameplay code or disc image enters the build. All on-device Java classes compile from `java/`. The declarations in `stubs/` are only for the other developer variants.
+The builder writes an aligned, unsigned `build/android/device/The-Last-Story-Native-0.49.3-arm64-v8a-unsigned.apk`. No APK, translated gameplay code or disc image enters the build. The launcher compiles Java sources from `android/java/` and `android/device/java/`. The declarations in `android/device/stubs/` are only for other developer variants.
 
 The native build stages WiiKit, applies the runtime patches, builds SDL, the RVZ importer and a synthetic four-instruction diagnostic, and compiles all 32 C++ objects used for on-device linking. It builds the [Python launcher](bridge/generator.c) and GNU libiconv from source. The [dependency stage](toolchain/README.md) verifies third-party packages and prepares the CPython 3.14.5 standard library, LLVM and related libraries. Clang 21.1.8 still uses `-O1` for translated gameplay. Only the Android device creates the player's library during normal use.
 
@@ -125,11 +145,10 @@ The largest centre error across these fixtures fell from 58.294 to 0.049 interna
 The 0.47 renderer was tested on a Galaxy S25 Ultra at 3× with Smooth 60. Further hardware coverage, especially on Snapdragon 8 Gen 2, is welcome.
 
 - [Compare primitive restart on and off](RESTART.md). Keep the same settings and camera route. Record any flicker, missing triangles and display gaps.
-
 - After installing the game, open **Settings** on a compact landscape screen or with large text. Start a swipe on **Controls**, scroll down to **Advanced** and tap it. Check that **Back** stays visible and that the D-pad reaches the last item on each page.
 - With touch controls off, try both button swaps separately and together while paused. Resume and check all four physical buttons, return to the launcher and confirm the setting survives another launch. Enable touch controls and check that the on-screen X and Y still match their labels.
 - Import a DDS pack, play a scene it covers and check **Last performance** for **HD textures · In use**. Switch to **Use original textures** and compare the same scene.
-- Update an existing 0.44, 0.45 or 0.46 installation with a valid cache. Check for **Updated using cached ARM64 code**, load a save in English, then [test Japanese playback and switching](../undub/README.md#check-playback).
+- Update an earlier release-signed installation with a valid cache. Check for **Updated using cached ARM64 code**, load a save in English, then [test Japanese playback and switching](../undub/README.md#check-playback).
 - Test the exact release-signed APK on hardware. Verify fresh import, cancellation, recovery, save restoration, touch and handheld controls, audio, restart and longer gameplay outside the benchmark route.
 - Back up the external signing key. Verify the published certificate and keep the signed file checksum separate from the unsigned one.
 - Tag the exact build commit and check GitHub’s automatic **Source code (zip)** for the [matching sources and notices](../../DISTRIBUTION.md). The workflow tests both the unsigned device edition and the separate hybrid variant. It does not receive release credentials.

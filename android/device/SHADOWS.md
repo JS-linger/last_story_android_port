@@ -1,6 +1,8 @@
 # Character shadows in Smooth 60
 
-Private Android 0.48 test based on v0.47. The release remains unchanged.
+> Historical test notes. For the released fix and current instructions, see [0.49.3 player shadows](SHADOW493.md).
+
+Notes from the 0.48 prototype built on v0.47.
 
 ## Compare the same scene
 

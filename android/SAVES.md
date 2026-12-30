@@ -2,7 +2,7 @@
 
 Use **Manage saves** on the launcher home screen to back up your progress or move it to another device. This option appears once the game is installed.
 
-**Updating from 0.44, 0.45 or 0.46 to 0.47?** [Install the update in place](device/README.md#installation). The app reads the same saves automatically. No export, restore or conversion is required. Switching voices or texture packs also keeps your regular saves.
+**Updating from 0.44 through 0.47 to 0.49.3?** [Install the update in place](device/README.md#installation). The app reads the same saves automatically. No export, restore or conversion is required. Switching voices or texture packs also keeps your regular saves.
 
 **Before uninstalling or clearing app data**, export any saves you want to keep. Both actions delete the app’s local saves.
 
