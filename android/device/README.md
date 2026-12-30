@@ -116,6 +116,7 @@ The largest centre error across these fixtures fell from 58.294 to 0.049 interna
 
 ## Before public distribution
 
+- After installing the game, open **Settings** on a compact landscape screen or with large text. Start a swipe on **Touch controls**, scroll down to **Advanced** and tap it. Check that **Back** stays visible and that the D-pad reaches the last item on each page.
 - Update an existing 0.44 installation with a valid cache. Check for **Updated using cached ARM64 code**, load a save in English, then [test Japanese playback and switching](../undub/README.md#check-playback).
 - Test the exact release-signed APK on hardware. Verify fresh import, cancellation, recovery, save restoration, touch and handheld controls, audio, restart and longer gameplay outside the benchmark route.
 - Back up the external signing key. Verify the published certificate and keep the signed file checksum separate from the unsigned one.

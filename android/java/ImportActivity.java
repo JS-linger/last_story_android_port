@@ -926,13 +926,15 @@ public final class ImportActivity extends Activity {
         scroll.addView(row);
         LinearLayout info = new LinearLayout(this), actions = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
-        info.setGravity(Gravity.CENTER_HORIZONTAL);
+        info.setGravity(Gravity.CENTER);
         info.setPadding(margin, dp(12), margin, dp(12));
         actions.setOrientation(LinearLayout.VERTICAL);
         actions.setGravity(Gravity.CENTER_VERTICAL);
         actions.setPadding(margin, dp(12), margin, dp(12));
         actions.setBackgroundColor(0x50041826);
-        row.addView(info, new LinearLayout.LayoutParams(0, WRAP, compact ? 1.04f : 1.2f));
+        // Match all three heights so LinearLayout measures the row from its tallest
+        // column. A wrapping info panel alone can shrink the last buttons to zero.
+        row.addView(info, new LinearLayout.LayoutParams(0, MATCH, compact ? 1.04f : 1.2f));
         View divider = new View(this);
         divider.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0x00e6c682, GOLD, 0x00e6c682}));
