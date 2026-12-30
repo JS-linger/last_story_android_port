@@ -77,12 +77,12 @@ class TraceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             src, out = Path(temp) / "trace.zip", Path(temp) / "out"
             with ZipFile(src, "w", ZIP_DEFLATED) as z:
-                z.writestr("metadata.txt", "version=0.47\n")
+                z.writestr("metadata.txt", "version=0.49.3\n")
                 z.writestr("frames.bin", capture({1:{}, 2:{}, 3:{}, 4:{"displayNs":130_000_000}}, version=2))
                 z.writestr("draws.csv", calls)
             summary = trace.analyze(src, out)
             html = (out / "index.html").read_text(encoding="utf8")
-            for text in ("TLS 0.47", "3/4 pictures", "0.46 modeled 110", "Actual 11", "Saved 99 (90.0%)",
+            for text in ("TLS 0.49.3", "3/4 pictures", "0.46 modeled 110", "Actual 11", "Saved 99 (90.0%)",
                          "Peak modeled calls at #1", "multi-piece calls 11 of 110 modeled"):
                 self.assertIn(text, summary)
                 self.assertIn(text, html)

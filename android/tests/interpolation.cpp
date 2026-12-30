@@ -328,6 +328,9 @@ void check_shape_normals() {
 #include "draw_order.inc"
 #include "projected_pieces.inc"
 #include "efb_history.inc"
+#include "shadow_cases.inc"
+#include "proxy491_cases.inc"
+#include "smooth49_cases.inc"
 
 void check_cut() {
     // A new shot must forget motion and ordering learned in the old one.
@@ -961,6 +964,10 @@ static void check_async_shaders(bool bootstrap, float scale) {
 
 int main(int argc, char** argv) {
     assert(argc == 3);
+    if (auto* dir=std::getenv("TLS_TEST_SHADOW_DIR")) {
+        assert(tls_shadow_capture::start(dir));
+        std::atexit(tls_shadow_capture::finish);
+    }
     const float scale = std::atof(argv[1]);
     const bool smooth = std::atoi(argv[2]) == 60;
     // Verify both a full HD handheld and the 1920-wide picture within a
@@ -1044,6 +1051,21 @@ int main(int argc, char** argv) {
             else if (test == "ordinary-swap") check_torch(true, 3);
             else if (test == "sections") check_torch(true);
             else if (test == "history") check_efb_history();
+            else if (test.starts_with("s49-")) check_smooth49(test);
+            else if (test.starts_with("proxy-")) {
+                tls_smooth49=test!="proxy-off";
+                check_shadow_proxy(test);
+            }
+            else if (test.starts_with("receiver-")) check_shadow(true,false,test);
+            else if (test == "shadow-guards") check_shadow_guards();
+            else if (test == "shadow-rigid" || test == "shadow-rigid-off") {
+                tls_smooth49 = test == "shadow-rigid";
+                check_shadow(true,true);
+            }
+            else if (test == "shadow" || test == "shadow-moving" || test == "shadow-off") {
+                tls_shadow_motion = test != "shadow-off";
+                check_shadow(test != "shadow");
+            }
             else if (test == "vaults") check_vaults();
             else if (test == "moving" || test == "centred") check_joints(true, test == "centred");
             else if (test == "joints") { check_joints(); check_pivots(); check_guarded_pair(); }

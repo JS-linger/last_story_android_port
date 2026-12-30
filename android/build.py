@@ -70,7 +70,7 @@ def stage():
                HERE / "lights.patch", HERE / "placement.patch", HERE / "replay.patch",
                HERE / "skin_match.patch", HERE / "guard.patch", HERE / "shared.patch", HERE / "weapon.patch",
                HERE / "pivot.patch", HERE / "freeze.patch", HERE / "play_pause.patch", HERE / "audio_output.patch",
-               HERE / "hd_textures.patch", HERE / "hd_upload.patch"]
+               HERE / "hd_textures.patch", HERE / "hd_upload.patch", HERE / "shadow.patch", HERE / "smooth49.patch"]
     dest = STAGE / "wiikit"
     STAGE.mkdir(parents=True, exist_ok=True)
     stamp = STAGE / "source.sha256"

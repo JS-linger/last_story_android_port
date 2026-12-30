@@ -21,10 +21,18 @@ import java.util.regex.Pattern;
 final class PerformanceReport {
     private static final String N = "(\\d{1,12}(?:\\.\\d{1,3})?)";
     private static final String COUNT = "(\\d{1,12})";
-    private static final Pattern HEADER = Pattern.compile("Android (\\d+\\.\\d+): ([^,]{1,72}), direct uploads (\\w+)");
+    private static final Pattern HEADER = Pattern.compile("Android (\\d+\\.\\d+(?:\\.\\d+)?): ([^,]{1,72}), direct uploads (\\w+)");
     private static final Pattern GRAPHICS = Pattern.compile("graphics: ([^\\p{Cntrl}]{1,160})");
     private static final Pattern POSES = Pattern.compile("poses: " + COUNT + " groups, " + COUNT
             + " jumps, " + COUNT + " blended, " + COUNT + " affine, " + COUNT + " carried");
+    private static final Pattern SHADOWS = Pattern.compile("shadows: " + COUNT + " offscreen, " + COUNT
+            + " owned, " + COUNT + " paired, " + COUNT + " blended");
+    private static final Pattern SHADOW_DETAIL = Pattern.compile("shadow detail: " + COUNT + " indexed, " + COUNT
+            + " proxies, " + COUNT + " missing poses, " + COUNT + " missing joints, " + COUNT
+            + " rejected lights, " + COUNT + " missing anchors, " + COUNT + " missing history, " + COUNT + " receivers");
+    private static final Pattern REFINEMENTS = Pattern.compile("smooth49: " + COUNT + " normals, " + COUNT
+            + " meshes, " + COUNT + " views, " + COUNT + " lights, " + COUNT + " glows, " + COUNT
+            + " attachments, " + COUNT + " skin shadows");
     private static final Pattern PLACEMENT = Pattern.compile("placement: " + COUNT + " rigid loads, " + COUNT
             + " stationary draws protected");
     private static final Pattern SCENERY = Pattern.compile("scenery: " + COUNT + " centres, " + COUNT
@@ -112,7 +120,8 @@ final class PerformanceReport {
                     + (failed ? " · Some textures failed to load" : "");
         }
     }
-    private String shaderSetup = "", shaderWorker = "", pacing = "", motion = "", poses = "", scenery = "", placement = "";
+    private String shaderSetup = "", shaderWorker = "", pacing = "", motion = "", poses = "";
+    private String shadows = "", shadowDetail = "", refinements = "", scenery = "", placement = "";
     private final AudioStatus audio = new AudioStatus();
 
     // These rows describe the whole session, independent of the sampled render windows.
@@ -211,7 +220,10 @@ final class PerformanceReport {
                 cpu = "TLS " + header.group(1) + " · " + header.group(2);
                 sampled = "0.14".equals(header.group(1)) || "0.15".equals(header.group(1))
                         || "0.16".equals(header.group(1)) || "0.17".equals(header.group(1)) || "0.18".equals(header.group(1)) || "0.19".equals(header.group(1)) || "0.20".equals(header.group(1)) || "0.21".equals(header.group(1)) || "0.22".equals(header.group(1)) || "0.23".equals(header.group(1)) || "0.27".equals(header.group(1)) || "0.28".equals(header.group(1)) || "0.29".equals(header.group(1)) || "0.30".equals(header.group(1)) || "0.31".equals(header.group(1)) || "0.32".equals(header.group(1)) || "0.33".equals(header.group(1)) || "0.34".equals(header.group(1)) || "0.35".equals(header.group(1)) || "0.36".equals(header.group(1)) || "0.37".equals(header.group(1)) || "0.38".equals(header.group(1)) || "0.39".equals(header.group(1)) || "0.40".equals(header.group(1)) || "0.41".equals(header.group(1)) || "0.42".equals(header.group(1)) || "0.43".equals(header.group(1)) || "0.44".equals(header.group(1))
-                        || "0.45".equals(header.group(1)) || "0.46".equals(header.group(1)) || "0.47".equals(header.group(1));
+                        || "0.45".equals(header.group(1)) || "0.46".equals(header.group(1)) || "0.47".equals(header.group(1))
+                        || "0.48".equals(header.group(1)) || "0.49".equals(header.group(1))
+                        || "0.49.1".equals(header.group(1)) || "0.49.2".equals(header.group(1))
+                        || "0.49.3".equals(header.group(1));
                 requested = "requested".equals(header.group(3));
                 disabled = "off".equals(header.group(3));
                 if (line.contains("batching off")) strips = "Batching disabled";
@@ -238,6 +250,20 @@ final class PerformanceReport {
             if (m.matches()) poses = "Poses · " + m.group(1) + " checked, " + m.group(2)
                     + " jumps · Rows · " + m.group(3) + " blended, " + m.group(4)
                     + " linear fallbacks, " + m.group(5) + " root only";
+            return;
+        } else if (line.startsWith("shadows: ")) {
+            Matcher m = SHADOWS.matcher(line);
+            if (m.matches()) shadows = "Shadows · " + m.group(1) + " offscreen draws, " + m.group(2)
+                    + " with model tags, " + m.group(3) + " paired, " + m.group(4) + " blended";
+            return;
+        } else if (line.startsWith("shadow detail: ")) {
+            if (SHADOW_DETAIL.matcher(line).matches())
+                shadowDetail = "Shadow detail · " + line.substring("shadow detail: ".length());
+            return;
+        } else if (line.startsWith("smooth49: ")) {
+            // Renderer counters are cumulative. Keep only the latest complete snapshot.
+            if (REFINEMENTS.matcher(line).matches())
+                refinements = "Refinements · " + line.substring("smooth49: ".length());
             return;
         } else if (line.startsWith("placement: ")) {
             Matcher m = PLACEMENT.matcher(line);
@@ -577,6 +603,9 @@ final class PerformanceReport {
                 + (shaderWorker.isEmpty() ? "" : "\n" + shaderWorker)
                 + (motion.isEmpty() ? "" : "\n" + motion)
                 + (poses.isEmpty() ? "" : "\n" + poses)
+                + (shadows.isEmpty() ? "" : "\n" + shadows)
+                + (shadowDetail.isEmpty() ? "" : "\n" + shadowDetail)
+                + (refinements.isEmpty() ? "" : "\n" + refinements)
                 + (placement.isEmpty() ? "" : "\n" + placement)
                 + (scenery.isEmpty() ? "" : "\n" + scenery)
                 + (pacing.isEmpty() ? "" : "\nPacing · " + pacing)

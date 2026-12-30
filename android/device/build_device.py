@@ -98,9 +98,9 @@ def java_launcher(work, sdl, jar, payload):
     call(tool("d8"), "--min-api", "28", "--lib", jar, "--output", work, work / "launcher.jar")
 
 
-def archive(work, payload, jar, undub_preview, restart_test=False):
+def archive(work, payload, jar, undub_preview, motion_test=False):
     package, label = (PREVIEW_PACKAGE, PREVIEW_LABEL) if undub_preview else (PACKAGE, LABEL)
-    if restart_test:
+    if motion_test:
         package, label = TEST_PACKAGE, TEST_LABEL
     manifest = (ANDROID / "PortableManifest.xml").read_text()
     manifest = manifest.replace('android:label="TLS Portable"', f'android:label="{label}"')
@@ -123,8 +123,8 @@ def archive(work, payload, jar, undub_preview, restart_test=False):
             apk.writestr(info, src.read_bytes(), zipfile.ZIP_DEFLATED, compresslevel=6)
     result = work / "unsigned.apk"
     call(tool("zipalign"), "-f", "-P", "16", "4", work / "base.apk", result)
-    verify(result, undub_preview=undub_preview, restart_test=restart_test)
-    if restart_test:
+    verify(result, undub_preview=undub_preview, motion_test=motion_test)
+    if motion_test:
         return result.replace(OUTPUT / f"LastStory-{VERSION}-Test-arm64-v8a-unsigned.apk")
     destination = OUTPUT / "Last-Story-Undub-Preview-unsigned.apk" if undub_preview else UNSIGNED
     return result.replace(destination)
@@ -136,8 +136,8 @@ def main():
     parser.add_argument("--offline", action="store_true", help="Require cached packages and SDL/RVZ source archives")
     parser.add_argument("--undub-preview", action="store_true",
                         help="Install separately from the public app for Japanese voice testing")
-    parser.add_argument("--restart-test", action="store_true",
-                        help="Also build a separately installable primitive restart test variant")
+    parser.add_argument("--motion-test", "--shadow-test", "--restart-test", action="store_true",
+                        help="Also build a separately installable interpolation refinements test variant")
     parser.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 2))
     args = parser.parse_args()
     if args.jobs < 1:
@@ -170,10 +170,10 @@ def main():
         runtime(payload, build, ndk, sdl)
         java_launcher(work, sdl, jar, payload)
         installer = archive(work, payload, jar, args.undub_preview)
-        if args.restart_test:
+        if args.motion_test:
             for name in ("base.apk", "resources.zip"):
                 (work / name).unlink()
-            test = archive(work, payload, jar, False, restart_test=True)
+            test = archive(work, payload, jar, False, motion_test=True)
             print(f"Verified test variant {VERSION} · {sha(test)}  {test}")
     print(f"Verified unsigned {VERSION} · {sha(installer)}  {installer}")
 

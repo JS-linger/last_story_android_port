@@ -256,6 +256,13 @@ final class GameImport {
         });
     }
 
+    void exportShadow(Uri destination, long session) {
+        export(destination, "Saving shadow replay…", stream -> {
+            ShadowArchive.write(filesDir, stream, session);
+            return "Shadow replay saved as a ZIP.";
+        });
+    }
+
     private interface FileTask {
         String run() throws IOException;
     }
@@ -412,7 +419,7 @@ final class GameImport {
             String message;
             try {
                 message = operation.run();
-            } catch (SaveArchive.Problem error) {
+            } catch (SaveArchive.Problem | ShadowArchive.Problem error) {
                 message = error.getMessage();
             } catch (Exception error) {
                 message = failure;

@@ -22,6 +22,7 @@
 #include "gameplay_trace.h"
 #include "motion_log.h"
 #include "weapon_record.h"
+#include "shadow_capture.h"
 #include "pixel_trace.h"
 #include "shaders.h"
 #include "gles.h"
@@ -347,6 +348,8 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
     }
 #endif
     tls_refine_motion = graphics.smooth && !(options & TLS_MOTION_CLASSIC);
+    tls_shadow_motion = tls_refine_motion && !(options & TLS_DISABLE_SHADOW_MOTION);
+    tls_smooth49 = tls_refine_motion && !(options & TLS_DISABLE_SMOOTH49);
     tls_classic_motion = graphics.smooth && !tls_refine_motion;
     tls_gles_stream(options & 2);
     tls_gles_batch(!(options & 16));
@@ -388,7 +391,7 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
     if (!benchmark && tls_refine_motion && (options & (1 << 20)))
         setenv("TLS_WEAPON_TRACE", "1", 1);
     else unsetenv("TLS_WEAPON_TRACE");
-    rt_log("Android 0.47: %s, direct uploads %s, FPS display %s, batching %s", cpu,
+    rt_log("Android 0.49.3: %s, direct uploads %s, FPS display %s, batching %s", cpu,
            options & 2 ? "requested" : "off", options & 4 ? "on" : "off", options & 16 ? "off" : "on");
 #endif
     // Always pass the selected NAND explicitly, including in a timing trial.
@@ -398,10 +401,12 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
         "--fullscreen", "--aspect", "16:9", "--vsync"};
 #if defined(TLS_PORTABLE) && defined(__ANDROID__)
     graphics.configure(args);
-    rt_log("graphics: %sx, %s, bloom %s%%, HQ shadows %d, grading %d, soft DOF %d, half rays %d%s",
+    rt_log("graphics: %sx, %s, bloom %s%%, HQ shadows %d, grading %d, soft DOF %d, half rays %d%s%s%s",
            graphics.scale, graphics.mode(), graphics.bloom,
            graphics.shadows, !graphics.no_grading, graphics.soft_dof, graphics.half_rays,
-           !graphics.smooth ? "" : tls_refine_motion ? ", motion 0.41" : ", motion 0.23");
+           !graphics.smooth ? "" : tls_refine_motion ? ", motion 0.41" : ", motion 0.23",
+           !graphics.smooth ? "" : tls_shadow_motion ? ", shadow motion on" : ", shadow motion off",
+           !graphics.smooth ? "" : tls_smooth49 ? ", refinements on" : ", refinements off");
 #else
     args.insert(args.end(), {"--scale", "1"});
 #endif
@@ -413,6 +418,8 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
     for (auto& arg : args) argv.push_back(arg.data());
     argv.push_back(nullptr);
 #if defined(TLS_PORTABLE) && defined(__ANDROID__)
+    if (!benchmark && tls_shadow_motion && tls_smooth49)
+        rt_log("shadow replay: %s", tls_shadow_capture::start(private_dir.string()) ? "armed" : "unavailable");
     if (graphics.smooth && !(options & (64 | 128 | 512))) {
         const auto dir = private_dir / "trace15";
         std::error_code error;
@@ -436,6 +443,7 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
 #endif
     const int result = wiikit_main((int)args.size(), argv.data());
 #if defined(TLS_PORTABLE) && defined(__ANDROID__)
+    tls_shadow_capture::finish();
     tls_weapon::finish();
     tls_motion_log::finish();
     tls_trace::finish();

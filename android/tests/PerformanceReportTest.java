@@ -163,6 +163,49 @@ public final class PerformanceReportTest {
                 "Matrix pairs · 200 checked, 120 anchored, 31 recovered, 5 snapped");
         check(read(background + "poses: 14 groups, 0 jumps, 913 blended, 9 affine, 11 carried\n"
                 + "poses: malformed\n"), "Poses · 14 checked, 0 jumps · Rows · 913 blended, 9 linear fallbacks, 11 root only");
+        String shadowHeader = HEADER.replace("0.6", "0.48") + GRAPHICS;
+        result = read(shadowHeader + "shadows: 14 offscreen, 8 owned, 7 paired, 6 blended\n" + READY
+                + "shadows: 210 offscreen, 120 owned, 90 paired, 75 blended\n" + STAGES
+                + "shadows: 230 offscreen, 130 owned, 95 paired, ");
+        check(result, "TLS 0.48", "HQ shadows on", "Draw stages sampled 1 in 8",
+                "Shadows · 210 offscreen draws, 120 with model tags, 90 paired, 75 blended");
+        if (result.contains("Shadows · 14 ") || read(background).contains("Shadows ·")
+                || read(shadowHeader + "shadows: malformed\n").contains("Shadows ·"))
+            throw new AssertionError("Report only the last complete shadow totals");
+        check(read(shadowHeader + "shadows: 0 offscreen, 0 owned, 0 paired, 0 blended\n"),
+                "Shadows · 0 offscreen draws, 0 with model tags, 0 paired, 0 blended");
+        String motionHeader = HEADER.replace("0.6", "0.49") + GRAPHICS.replace("\n", ", motion 0.41, ");
+        for (String shadow : new String[]{"on", "off"}) {
+            for (String refinements : new String[]{"on", "off"}) {
+                String settings = "shadow motion " + shadow + ", refinements " + refinements;
+                check(read(motionHeader + settings + "\n" + READY + STAGES),
+                        "TLS 0.49", settings, "Draw stages sampled 1 in 8");
+            }
+        }
+        String totals = "42 normals, 12 meshes, 8 views, 5 lights, 4 glows, 3 attachments, 0 skin shadows";
+        String truncated = "smooth49: 50 normals, 15 meshes, 9 views, 6 lights, 4 glows, 3 attachments, ";
+        result = read(motionHeader + "shadow motion off, refinements on\n" + READY
+                + "smooth49: 8 normals, 6 meshes, 2 views, 1 lights, 0 glows, 0 attachments, 0 skin shadows\n"
+                + STAGES + "smooth49: " + totals + "\n" + truncated);
+        check(result, "Refinements · " + totals, "Draw stages sampled 1 in 8");
+        if (result.contains("Refinements · 8 ") || read(shadowHeader).contains("Refinements ·")
+                || read(HEADER + "smooth49: malformed\n" + truncated).contains("Refinements ·"))
+            throw new AssertionError("Report only the last complete refinement totals");
+        String bridgeHeader = HEADER.replace("0.6", "0.49.3") + GRAPHICS.replace("\n",
+                ", motion 0.41, shadow motion on, refinements on\n");
+        String detail = "1 indexed, 2 proxies, 3 missing poses, 4 missing joints, 5 rejected lights, "
+                + "6 missing anchors, 7 missing history, 8 receivers";
+        String partial = "shadow detail: 2 indexed, 12 proxies, 3 missing poses, 4 missing joints, ";
+        result = read(bridgeHeader + READY + STAGES
+                + "shadows: 28063 offscreen, 28063 owned, 19516 paired, 14213 blended\n"
+                + "shadow detail: " + detail.replace("1 indexed", "0 indexed") + "\n"
+                + "smooth49: " + totals + "\nshadow detail: " + detail + "\n" + partial);
+        check(result, "TLS 0.49.3 · static NDK translation", "shadow motion on, refinements on",
+                "Draw stages sampled 1 in 8", "Shadows · 28063 offscreen draws, 28063 with model tags, 19516 paired, 14213 blended",
+                "Shadow detail · " + detail, "Refinements · " + totals);
+        if (result.contains("Shadow detail · 0 ") || read(motionHeader + READY).contains("Shadow detail ·")
+                || read(bridgeHeader + READY + "shadow detail: malformed\n" + partial).contains("Shadow detail ·"))
+            throw new AssertionError("Report only complete shadow diagnostics and keep the latest totals");
         result = read(background + "scenery: 7 centres, 2 arrivals, 0 jumps\n" + READY
                 + "scenery: 215 centres, 12 arrivals, 3 jumps\nscenery: 220 centres, 14 arrivals, ");
         check(result, "Scenery · 215 fixed centres, 12 arrivals, 3 rejected jumps");

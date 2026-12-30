@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect a TLS Portable 0.15 through 0.47 gameplay capture locally with standard Python 3.
+"""Inspect a TLS Portable 0.15 through 0.49.3 gameplay capture locally with standard Python 3.
 
 python3 android/tools/gameplay_trace.py --input capture.zip --out trace
 Open trace/index.html or import trace/trace.json into a trace event viewer.
@@ -1256,7 +1256,7 @@ def analyze(path, out):
     measure(rows)
     images = decode_scenes(files.get("scenes.bin"), {r["id"]: i for i, r in enumerate(rows)}, session)
     metadata = files.get("metadata.txt", b"").decode("utf8", "replace")
-    supported = {f"version=0.{minor}" for minor in range(15, 48)} | {"version=0.34.1", "version=0.42.1"}
+    supported = {f"version=0.{minor}" for minor in range(15, 50)} | {"version=0.34.1", "version=0.42.1", "version=0.49.1", "version=0.49.2", "version=0.49.3"}
     version = next((line[8:] for line in metadata.splitlines() if line in supported), "")
     title = "TLS " + version if version else "TLS"
     summary, worst = report(rows, images, title)

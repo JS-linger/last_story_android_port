@@ -94,7 +94,7 @@ if [[ -z ${TLS_TEST_CAPTURE_ONLY:-} ]]; then
         echo "Improved motion (0.42)"
     fi
     TLS_TEST_ATTACHMENT=1 "$out/check" 3 60
-    for mode in slide siblings passes start mirror mixed reorder pivot joints lighting orbit zoom vaults moving centred poses lights torch sections rigid-swap indexed-swap ordinary-swap rigid-turn history spike inherit draw-order projected; do
+    for mode in slide siblings passes start mirror mixed reorder pivot joints lighting orbit zoom vaults moving centred poses lights torch sections rigid-swap indexed-swap ordinary-swap rigid-turn history shadow shadow-moving shadow-off shadow-guards shadow-rigid shadow-rigid-off proxy-moving proxy-fixed proxy-conflict proxy-joints proxy-palette proxy-teleport proxy-reused proxy-off proxy-bridge-control proxy-bridge-joints proxy-bridge-light proxy-proof-alias proxy-proof-sibling proxy-proof-duplicate proxy-proof-endpoints proxy-proof-swap proxy-proof-owner proxy-proof-light proxy-proof-history receiver-split receiver-stq receiver-offset receiver-generic receiver-multi receiver-alias s49-normals s49-mesh s49-view s49-light s49-additive spike inherit draw-order projected; do
         TLS_TEST_ATTACHMENT=1 TLS_TEST_WALK="$mode" "$out/check" 3 60
     done
     test_spatial

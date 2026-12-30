@@ -38,17 +38,20 @@ import java.util.Arrays;
 
 /** The launcher stays alive when the separate SDL process exits. */
 public final class ImportActivity extends Activity {
-    static final String VERSION = "0.47";
+    static final String VERSION = "0.49.3";
     private static final String VOICE_OPTION = "Japanese voices  ·  Experimental";
     private static final String HD_OPTION = "HD textures  ·  Experimental";
     private static final int PICK_FOLDER = 61, PICK_RVZ = 62, EXPORT_BUILD = 63,
             EXPORT_TIMINGS = 64, EXPORT_SCENES = 65, BACKUP_SAVES = 66, RESTORE_SAVES = 67,
-            PLAY_SESSION = 68, EXPORT_NOTICES = 69, PICK_UNDUB = 70, PICK_TEXTURES = 71;
+            PLAY_SESSION = 68, EXPORT_NOTICES = 69, PICK_UNDUB = 70, PICK_TEXTURES = 71,
+            EXPORT_SHADOW = 72;
     private static final int INK = 0xff0c1822, PAPER = 0xfffff4d9, SOFT = 0xffaac2cd;
     private static final int MINT = 0xff97ebe0, GOLD = 0xffe6c682;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final int DEFAULT_PERF = 3 | (BuildVariant.STATIC ? 0 : TraceArchive.DISABLED);
+    private static final int DISABLE_SHADOW_MOTION = 1 << 22;
+    private static final int DISABLE_SMOOTH49 = 1 << 23;
 
     private GameImport task;
     private GameImport.Status displayed;
@@ -61,7 +64,7 @@ public final class ImportActivity extends Activity {
     private TextView edition, stage, description, note;
     private ProgressBar progress;
     private Button play, settings, saves, benchmark, rvz, folder, retry, copyLog, controls, graphics,
-            audio, voices, textures, files, advanced, performance, lastPerformance;
+            audio, voices, textures, files, advanced, performance, lastPerformance, saveShadow;
     private int touchMode;
     private long traceSession;
     private boolean picking, active, launching, readingReport;
@@ -178,6 +181,7 @@ public final class ImportActivity extends Activity {
             benchmark.setEnabled(!s.busy && !readingReport);
             play.setVisibility(s.ready ? View.VISIBLE : View.GONE);
             lastPerformance.setVisibility(s.ready ? View.VISIBLE : View.GONE);
+            saveShadow.setVisibility(s.ready ? View.VISIBLE : View.GONE);
             rvz.setVisibility(s.ready ? View.GONE : View.VISIBLE);
             folder.setVisibility(s.ready || s.importing ? View.GONE : View.VISIBLE);
             retry.setVisibility(retrying ? View.VISIBLE : View.GONE);
@@ -191,6 +195,7 @@ public final class ImportActivity extends Activity {
             if (audio != null) audio.setEnabled(!s.busy);
             performance.setEnabled(!s.busy);
             lastPerformance.setEnabled(!s.busy && !readingReport);
+            saveShadow.setEnabled(!s.busy && !readingReport);
             if (focus) {
                 if (s.busy) page = Page.HOME;
                 navigate(page, defaultAction());
@@ -425,6 +430,41 @@ public final class ImportActivity extends Activity {
         showAlert(dialog);
     }
 
+    private void saveShadowReplay() {
+        if (readingReport || launching || picking || task.status().busy) return;
+        setReadingReport(true);
+        new Thread(() -> {
+            ShadowArchive found = null;
+            String message = "Could not read the shadow replay. Check device storage and try again.";
+            try { found = ShadowArchive.inspect(getFilesDir()); }
+            catch (ShadowArchive.Problem e) { message = e.getMessage(); }
+            catch (IOException | SecurityException ignored) { /* Use the storage error above. */ }
+            final ShadowArchive replay = found;
+            final String error = message;
+            runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                setReadingReport(false);
+                if (!active || launching || picking || task.status().busy || page != Page.ADVANCED) return;
+                String status = replay == null ? error : replay.updates == 1
+                        ? "One shadow update is ready." : replay.updates + " shadow updates are ready.";
+                if (replay != null && replay.skipped > 0)
+                    status += " " + replay.skipped + " larger updates exceeded the recording limit.";
+                AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("Save shadow replay")
+                        .setMessage(status + "\n\nPlay automatically keeps up to 48 recent updates on this device "
+                                + "to diagnose shadow jitter. Run with the shadow in view for a few seconds. "
+                                + "Pause and select Return to launcher → End session. Save here before playing again.\n\n"
+                                + "The ZIP contains numerical drawing and motion data. It excludes images, audio "
+                                + "and saves. Nothing is sent automatically.")
+                        .setNegativeButton(replay == null ? "Close" : "Cancel", null);
+                if (replay != null) dialog.setPositiveButton("Save ZIP", (d, which) -> {
+                    traceSession = replay.session;
+                    createZip(EXPORT_SHADOW, "TLS-Shadow-" + VERSION + ".zip");
+                });
+                showAlert(dialog);
+            });
+        }, "TLS shadow replay").start();
+    }
+
     private void createZip(int request, String name) {
         if (picking || launching || task.status().busy) return;
         picking = true;
@@ -481,14 +521,15 @@ public final class ImportActivity extends Activity {
             if (result == RESULT_OK && data != null && data.getData() != null) saveNotices(data.getData());
             return;
         }
-        if (request == BACKUP_SAVES || request == RESTORE_SAVES) {
+        if (request == BACKUP_SAVES || request == RESTORE_SAVES || request == EXPORT_SHADOW) {
             picking = false;
             if (result == RESULT_OK && data != null && data.getData() != null) {
                 if (!"content".equals(data.getData().getScheme())) {
                     toast("Choose a document through Android’s file picker.");
                     return;
                 }
-                if (request == BACKUP_SAVES) task.backupSaves(data.getData());
+                if (request == EXPORT_SHADOW) task.exportShadow(data.getData(), traceSession);
+                else if (request == BACKUP_SAVES) task.backupSaves(data.getData());
                 else confirmRestore(data.getData());
                 refresh();
             }
@@ -720,6 +761,8 @@ public final class ImportActivity extends Activity {
                 "Primitive restart\nGroup strips when multi-draw is unavailable · Requires Batch graphics calls",
                 "Prepare shaders before play", "Compile new shaders in the background\nRequires Prepare shaders before play",
                 "Improved motion interpolation\nSmooth 60 only · Turn off for 0.23 motion",
+                "Interpolate character shadows\nRequires Improved motion interpolation",
+                "Interpolation refinements\nRequires Improved motion interpolation · Turn off for 0.48 motion",
                 "Even frame pacing (Smooth 60)",
                 "Dedicated presentation thread\nSmooth 60 + even frame pacing only",
                 "Adaptive frame pacing\nDedicated thread only",
@@ -734,9 +777,11 @@ public final class ImportActivity extends Activity {
                 "Use hybrid instead of static code"};
         if (!BuildVariant.STATIC || BuildVariant.DEVICE)
             labels = Arrays.copyOfRange(labels, BuildVariant.DEVICE ? 1 : 0, labels.length - 1);
-        int[] masks = {1, 2, 4, 16, 1 << 21, 32, 262144, 524288, 64, 128, 256, 2048, 4096, 8192, 16384, 65536, 131072, TraceArchive.DISABLED, TraceArchive.THUMBNAILS, 8};
+        int[] masks = {1, 2, 4, 16, 1 << 21, 32, 262144, 524288, DISABLE_SHADOW_MOTION, DISABLE_SMOOTH49,
+                64, 128, 256, 2048, 4096, 8192, 16384, 65536, 131072, TraceArchive.DISABLED, TraceArchive.THUMBNAILS, 8};
         // These bits disable features so older preferences get the new defaults.
-        int inverted = 16 | (1 << 21) | 32 | 262144 | 524288 | 64 | 128 | 256 | 2048 | 4096 | 8192 | 16384 | 65536 | 131072 | TraceArchive.DISABLED;
+        int inverted = 16 | (1 << 21) | 32 | 262144 | 524288 | DISABLE_SHADOW_MOTION | DISABLE_SMOOTH49
+                | 64 | 128 | 256 | 2048 | 4096 | 8192 | 16384 | 65536 | 131072 | TraceArchive.DISABLED;
         final int first = BuildVariant.DEVICE ? 1 : 0;
         int options = performanceOptions() ^ inverted;
         boolean[] selected = new boolean[labels.length];
@@ -756,11 +801,17 @@ public final class ImportActivity extends Activity {
                 }));
     }
 
+    private void setReadingReport(boolean reading) {
+        readingReport = reading;
+        boolean enabled = !reading && !task.status().busy;
+        lastPerformance.setEnabled(enabled);
+        saveShadow.setEnabled(enabled);
+        copyLog.setEnabled(enabled);
+    }
+
     private void readLog(boolean raw) {
         if (readingReport || launching || picking || task.status().busy) return;
-        readingReport = true;
-        lastPerformance.setEnabled(false);
-        copyLog.setEnabled(false);
+        setReadingReport(true);
         Button action = raw ? copyLog : lastPerformance;
         action.setText("Reading…");
         // A resume can change the presenter long after the startup header.
@@ -783,9 +834,7 @@ public final class ImportActivity extends Activity {
             final String report = result;
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing()) return;
-                readingReport = false;
-                lastPerformance.setEnabled(!task.status().busy);
-                copyLog.setEnabled(!task.status().busy);
+                setReadingReport(false);
                 action.setText(raw ? "Copy last log" : "Last performance");
                 if (!active || launching || picking || page != Page.ADVANCED) return;
                 if (raw) {
@@ -1040,6 +1089,7 @@ public final class ImportActivity extends Activity {
         advanced = button(options, "Advanced", false, () -> navigate(Page.ADVANCED, performance));
         performance = button(tools, "Performance", false, this::performanceSettings);
         lastPerformance = button(tools, "Last performance", false, () -> readLog(false));
+        saveShadow = button(tools, "Save shadow replay", false, this::saveShadowReplay);
         benchmark = button(tools, "Benchmark", false, () -> {
             if (launching || picking || task.status().busy || !task.status().ready) return;
             if (!task.ensureCache()) { refresh(); return; }

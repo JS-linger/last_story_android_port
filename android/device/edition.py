@@ -9,9 +9,9 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-VERSION, CODE = "0.47", 49
+VERSION, CODE = "0.49.3", 54
 PACKAGE = "org.laststory.nativeport.wiikit.portable"
-TEST_PACKAGE, TEST_LABEL = "org.laststory.nativeport.restart047.portable", "The Last Story 0.47 Test"
+TEST_PACKAGE, TEST_LABEL = "org.laststory.nativeport.shadow0493.portable", "The Last Story 0.49.3 Shadows"
 PREVIEW_PACKAGE = "org.laststory.nativeport.undub.portable"
 LABEL, PREVIEW_LABEL = "The Last Story Native", "The Last Story Undub"
 BASENAME = f"The-Last-Story-Native-{VERSION}-arm64-v8a"
@@ -80,7 +80,7 @@ def check_elf(data, name):
     require(loads, "Missing load segments " + name)
 
 
-def verify(apk, *, signed=False, undub_preview=False, restart_test=False):
+def verify(apk, *, signed=False, undub_preview=False, motion_test=False):
     """Reject other variants, unknown payloads, or accidental private build inputs."""
     with zipfile.ZipFile(apk) as z:
         entries = set(z.namelist())
@@ -111,7 +111,7 @@ def verify(apk, *, signed=False, undub_preview=False, restart_test=False):
         require(len(RUNTIME) == 32 and len(HEADERS) == 309, "Check the runtime and header manifests")
     info = subprocess.check_output([tool("aapt2"), "dump", "badging", apk], encoding="utf-8")
     package, label = (PREVIEW_PACKAGE, PREVIEW_LABEL) if undub_preview else (PACKAGE, LABEL)
-    if restart_test:
+    if motion_test:
         package, label = TEST_PACKAGE, TEST_LABEL
     for expected in [f"package: name='{package}' versionCode='{CODE}' versionName='{VERSION}'",
                      f"application-label:'{label}'", "native-code: 'arm64-v8a'",
