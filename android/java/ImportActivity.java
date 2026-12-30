@@ -38,7 +38,7 @@ import java.util.Arrays;
 
 /** The launcher stays alive when the separate SDL process exits. */
 public final class ImportActivity extends Activity {
-    static final String VERSION = "0.46";
+    static final String VERSION = "0.47";
     private static final String VOICE_OPTION = "Japanese voices  ·  Experimental";
     private static final String HD_OPTION = "HD textures  ·  Experimental";
     private static final int PICK_FOLDER = 61, PICK_RVZ = 62, EXPORT_BUILD = 63,
@@ -717,6 +717,7 @@ public final class ImportActivity extends Activity {
     private void performanceSettings() {
         String[] labels = {BuildVariant.STATIC ? "Allow JIT in hybrid mode" : "ARM64 acceleration (JIT)",
                 "Direct graphics uploads", "Show FPS and render time", "Batch graphics calls",
+                "Primitive restart\nGroup strips when multi-draw is unavailable · Requires Batch graphics calls",
                 "Prepare shaders before play", "Compile new shaders in the background\nRequires Prepare shaders before play",
                 "Improved motion interpolation\nSmooth 60 only · Turn off for 0.23 motion",
                 "Even frame pacing (Smooth 60)",
@@ -733,9 +734,9 @@ public final class ImportActivity extends Activity {
                 "Use hybrid instead of static code"};
         if (!BuildVariant.STATIC || BuildVariant.DEVICE)
             labels = Arrays.copyOfRange(labels, BuildVariant.DEVICE ? 1 : 0, labels.length - 1);
-        int[] masks = {1, 2, 4, 16, 32, 262144, 524288, 64, 128, 256, 2048, 4096, 8192, 16384, 65536, 131072, TraceArchive.DISABLED, TraceArchive.THUMBNAILS, 8};
+        int[] masks = {1, 2, 4, 16, 1 << 21, 32, 262144, 524288, 64, 128, 256, 2048, 4096, 8192, 16384, 65536, 131072, TraceArchive.DISABLED, TraceArchive.THUMBNAILS, 8};
         // These bits disable features so older preferences get the new defaults.
-        int inverted = 16 | 32 | 262144 | 524288 | 64 | 128 | 256 | 2048 | 4096 | 8192 | 16384 | 65536 | 131072 | TraceArchive.DISABLED;
+        int inverted = 16 | (1 << 21) | 32 | 262144 | 524288 | 64 | 128 | 256 | 2048 | 4096 | 8192 | 16384 | 65536 | 131072 | TraceArchive.DISABLED;
         final int first = BuildVariant.DEVICE ? 1 : 0;
         int options = performanceOptions() ^ inverted;
         boolean[] selected = new boolean[labels.length];

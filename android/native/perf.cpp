@@ -103,7 +103,15 @@ void TlsFramePerf::report(double seconds, uint64_t frames, uint64_t total_draws,
     render = present = readback = Duration::zero();
     const auto batch = tls_gles_draw_stats();
     const auto pieces_per_frame = delta(pieces, batch.pieces) / divisor;
-    const auto calls_per_frame = delta(calls, batch.calls) / divisor;
+    const auto issued = delta(calls, batch.calls);
+    const auto calls_per_frame = issued / divisor;
+    const auto estimated = delta(legacy, batch.legacyCalls);
+    const auto restarted = delta(restartGroups, batch.restartGroups);
+    const auto individual = delta(fallback, batch.fallbackCalls);
+    if (estimated)
+        rt_log("perf: multi-piece | legacy %llu actual %llu restart groups %llu individual %llu",
+               (unsigned long long)estimated, (unsigned long long)issued,
+               (unsigned long long)restarted, (unsigned long long)individual);
     constexpr const char* labels[] = {"Shaders", "State", "Uniforms", "Textures", "Vertices", "Draw", "Copy", "Upload"};
     static_assert(sizeof labels / sizeof *labels == std::tuple_size_v<decltype(steps)>);
     const auto peak = std::max_element(steps.begin(), steps.end()) - steps.begin();

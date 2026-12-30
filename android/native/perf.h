@@ -76,5 +76,6 @@ struct TlsFramePerf {
                 const TlsOutputStats& output, const TlsGpuQueue::Stats& gpu);
 
 private:
+    uint64_t legacy = 0, restartGroups = 0, fallback = 0;
     uint64_t draws = 0, links = 0, pieces = 0, calls = 0, idle, queued, app_cpu, render_cpu;
 };

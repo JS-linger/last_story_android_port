@@ -68,7 +68,7 @@ public final class BenchmarkArchiveTest {
         ByteBuffer frames = ByteBuffer.allocate(128 + 16384 * 256).order(ByteOrder.LITTLE_ENDIAN);
         frames.put("TLSFRM15".getBytes(StandardCharsets.US_ASCII)).putInt(2).putInt(128)
                 .putInt(256).putInt(16384).putLong(60).putInt(0).putInt(3).putLong(100);
-        frames.put(128, (byte) 1);
+        frames.putLong(128, 1).putLong(136, 4).putLong(144, 123);
         Path pass = Files.createDirectory(suite.resolve("pass0"));
         Path trace = Files.createDirectory(pass.resolve("trace15"));
         Files.write(trace.resolve("frames.bin"), frames.array());
@@ -80,6 +80,27 @@ public final class BenchmarkArchiveTest {
         expected.put("pass0/metadata.txt", Files.readAllBytes(pass.resolve("meta.txt")));
         expected.put("pass0/events.tsv", Files.readAllBytes(pass.resolve("events.tsv")));
         verify(suite, expected);
+        ByteBuffer draws = ByteBuffer.allocate(64 + 16384 * 64).order(ByteOrder.LITTLE_ENDIAN);
+        draws.put("TLSDRW47".getBytes(StandardCharsets.US_ASCII)).putInt(1).putInt(64)
+                .putInt(16384).putInt(0).putLong(101);
+        draws.position(64);
+        draws.putLong(1).putLong(4);
+        for (int value : new int[]{32, 1, 32, 1, 1, 32, 1, 159, 0, 0, 32, 0}) draws.putInt(value);
+        Files.write(trace.resolve("drawcalls.bin"), draws.array());
+        verify(suite, expected); // Another session.
+        Files.write(trace.resolve("drawcalls.bin"), draws.putLong(24, 100).array());
+        expected.put("pass0/draws.csv", ("id,gameFrame,pieces,groups,legacyCalls,actualCalls,restartGroups,"
+                + "restartPieces,restartCalls,restartIndices,fallbackGroups,fallbackCalls,stripPieces,fanPieces\n"
+                + "1,4,32,1,32,1,1,32,1,159,0,0,32,0\n").getBytes(StandardCharsets.US_ASCII));
+        verify(suite, expected);
+        try (java.nio.channels.FileChannel file = java.nio.channels.FileChannel.open(
+                trace.resolve("frames.bin"), java.nio.file.StandardOpenOption.WRITE);
+                java.nio.channels.FileLock lock = file.lock()) {
+            Map<String, byte[]> partial = new HashMap<>(expected);
+            partial.remove("pass0/frames.bin");
+            partial.remove("pass0/draws.csv");
+            verify(suite, partial);
+        }
 
         Path prep = Files.createDirectories(suite.resolve("preparation/trace15")).getParent();
         Path ring = prep.resolve("trace15/frames.bin");

@@ -89,6 +89,8 @@ static void trace_fixture(const char* dir) {
     using namespace std::chrono_literals;
     assert(!start(dir, 512, 12) && !start(dir, 0, 4) && !start(dir, 128, 12));
     assert(start(dir, 7, 12) && !visuals());
+    assert(draw_trace.start(dir, ring->header.session));
+    assert(draw_trace.data->header.session == ring->header.session);
     ++segment;
     TlsDisplayStats sampler;
     ids = 0;
@@ -107,6 +109,19 @@ static void trace_fixture(const char* dir) {
     textures.uploaded = 18 * 1024 * 1024 + 1;
     for (unsigned i = 0; i < 11; ++i) {
         work.frame = i/2 + 1;
+        if (!(i&1)) {
+            work.draws.groups += 3;
+            work.draws.pieces += 100;
+            work.draws.legacyCalls += 97;
+            work.draws.calls += 4;
+            work.draws.restartGroups += 1;
+            work.draws.restartCalls += 1;
+            work.draws.restartPieces += 94;
+            work.draws.restartIndices += 624;
+            work.draws.stripPieces += 94;
+            work.draws.fallbackGroups += 1;
+            work.draws.fallbackCalls += 2;
+        }
         for (size_t j=0; j < work.steps.size(); ++j) work.steps[j] += 20 + j;
         if (i == 3) bookmark = true;
         if (i == 2) {
@@ -123,6 +138,13 @@ static void trace_fixture(const char* dir) {
         const auto now = zero + 1ms + i * 16ms;
         auto item = enqueue(work, now, 2, 1920, 1344, (i & 1) != 0, true);
         assert(item.id == i + 1 && item.mark == (i == 3));
+        const auto& row = draw_trace.data->records[i];
+        assert(row.id == item.id && row.game == work.frame);
+        if (i&1) assert(!row.groups && !row.pieces && !row.actual && !row.legacy);
+        else assert(row.groups == 3 && row.pieces == 100 && row.legacy == 97 && row.actual == 4 &&
+                    row.restartGroups == 1 && row.restartPieces == 94 && row.restartIndices == 624 &&
+                    row.restartCalls == 1 && row.fallbackGroups == 1 && row.fallbackCalls == 2 &&
+                    row.stripPieces == 94 && !row.fanPieces);
         values[i] = int64_t(ring->header.session + stamp(now + 20ms));
         gpu[i] = values[i] - 14'000'000;
         latch[i] = values[i] - 8'000'000;
@@ -158,7 +180,9 @@ static void trace_fixture(const char* dir) {
     displayed(1, 98, values[0], 0, 0);
     evict(1, zero + 1000s);
     assert(records[0].id == capacity + 1 && !records[0].display && !records[0].evict);
+    assert(draw_trace.data->records[0].id == capacity+1 && !draw_trace.data->records[0].legacy);
     finish();
+    assert(!draw_trace.data);
     // Play for many minutes before and after a visual mark. Half the
     // thumbnail reads are skipped, so the retained history spans >256 IDs.
     assert(start(dir, 7 | 1024 | 32768, 12) && rolling());

@@ -350,6 +350,7 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
     tls_classic_motion = graphics.smooth && !tls_refine_motion;
     tls_gles_stream(options & 2);
     tls_gles_batch(!(options & 16));
+    tls_gles_restart(!(options & (1 << 21)));
     tls_perf_overlay(options & 4, graphics.native_trial);
     const bool background = !(options & 262144);
     if (!background) setenv("TLS_NO_ASYNC_SHADERS", "1", 1);
@@ -387,7 +388,7 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
     if (!benchmark && tls_refine_motion && (options & (1 << 20)))
         setenv("TLS_WEAPON_TRACE", "1", 1);
     else unsetenv("TLS_WEAPON_TRACE");
-    rt_log("Android 0.46: %s, direct uploads %s, FPS display %s, batching %s", cpu,
+    rt_log("Android 0.47: %s, direct uploads %s, FPS display %s, batching %s", cpu,
            options & 2 ? "requested" : "off", options & 4 ? "on" : "off", options & 16 ? "off" : "on");
 #endif
     // Always pass the selected NAND explicitly, including in a timing trial.
@@ -418,6 +419,8 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
         fs::create_directories(dir, error);
         if (!error && tls_trace::start(dir.string(), options, requested)) {
             rt_log("trace: rolling frame timings%s", tls_trace::visuals() ? " + game thumbnails" : "");
+            if (!tls_trace::draw_trace.start(dir.c_str(), tls_trace::ring->header.session))
+                rt_log("trace: draw counters unavailable, keeping frame timings");
             if (!benchmark && tls_refine_motion &&
                 tls_motion_log::start(dir.string(), tls_trace::ring->header.session))
                 rt_log("trace: collecting motion samples");

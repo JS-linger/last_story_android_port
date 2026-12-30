@@ -66,6 +66,49 @@ def fixture(path):
 
 
 class TraceTests(unittest.TestCase):
+    def test_restart_draw_counts(self):
+        # The work for game frame 1 is all visible at its first enqueue.
+        # Picture 3 has no sidecar record. This is distinct from a measured zero.
+        calls = (b"id,gameFrame,pieces,groups,legacyCalls,actualCalls,restartGroups,restartPieces,"
+                 b"restartCalls,restartIndices,fallbackGroups,fallbackCalls,stripPieces,fanPieces\n"
+                 b"1,1,110,3,103,4,1,100,1,699,1,2,100,2\n"
+                 b"2,1,0,0,0,0,0,0,0,0,0,0,0,0\n"
+                 b"4,2,7,1,7,7,0,0,0,0,1,7,7,0\n")
+        with tempfile.TemporaryDirectory() as temp:
+            src, out = Path(temp) / "trace.zip", Path(temp) / "out"
+            with ZipFile(src, "w", ZIP_DEFLATED) as z:
+                z.writestr("metadata.txt", "version=0.47\n")
+                z.writestr("frames.bin", capture({1:{}, 2:{}, 3:{}, 4:{"displayNs":130_000_000}}, version=2))
+                z.writestr("draws.csv", calls)
+            summary = trace.analyze(src, out)
+            html = (out / "index.html").read_text(encoding="utf8")
+            for text in ("TLS 0.47", "3/4 pictures", "0.46 modeled 110", "Actual 11", "Saved 99 (90.0%)",
+                         "Peak modeled calls at #1", "multi-piece calls 11 of 110 modeled"):
+                self.assertIn(text, summary)
+                self.assertIn(text, html)
+            with (out / "frames.csv").open(encoding="utf8") as fp:
+                rows = list(csv.DictReader(fp))
+            self.assertEqual([r["callsSaved"] for r in rows], ["99", "0", "", "0"])
+            self.assertEqual([r["actualCalls"] for r in rows], ["4", "0", "", "7"])
+            self.assertEqual([r["reductionPct"] for r in rows], ["96.117", "", "", "0.0"])
+            self.assertEqual(rows[0]["draws"], "1000")  # Existing WiiKit counter is unchanged.
+            events = json.loads((out / "trace.json").read_text())["traceEvents"]
+            enqueue = next(e for e in events if e["name"] == "Enqueue")
+            self.assertEqual(enqueue["args"]["restartIndices"], 699)
+
+    def test_restart_bad_draw_counts(self):
+        data = capture({1:{}, 2:{}}, version=2)
+        header = trace.DRAW_HEADER + b"\n"
+        row = b"1,1,8,1,8,1,1,8,1,39,0,0,8,0\n"
+        for bad in (header, row, header + row * 2, header + row.replace(b"1,1,", b"1,2,", 1),
+                    header + row.replace(b",39,", b",4294967296,"),
+                    header + row.replace(b",39,", b",-1,"),
+                    header + row.replace(b",39,", b",=2*2,"),
+                    header + row.replace(b",39,", b",,,,,"),
+                    header + row.replace(b",8,1,39,", b",8,2,39,")):
+            with self.subTest(data=bad[:200]), self.assertRaisesRegex(ValueError, "draws.csv"):
+                trace.attach_draws(bad, trace.frames(data)[0])
+
     def test_shared_and_rigid_summary(self):
         data = motion()
         # A repair can be inherited from a different draw in the same picture.

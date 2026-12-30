@@ -1,8 +1,8 @@
-# The Last Story Native 0.46 · Android pre-release
+# The Last Story Native 0.47 · Android pre-release
 
 ## Installation
 
-**Updating from 0.44 or 0.45** — Save in the game, exit to the launcher and install the signed 0.46 APK over the existing app. Keep app data intact. Updates require the same app ID (`org.laststory.nativeport.wiikit.portable`) and signing certificate. Saves and settings carry over automatically. A manual backup is optional.
+**Updating from 0.44, 0.45 or 0.46** — Save in the game, exit to the launcher and install the signed 0.47 APK over the existing app. Keep app data intact. Updates require the same app ID (`org.laststory.nativeport.wiikit.portable`) and signing certificate. Saves and settings carry over automatically. A manual backup is optional.
 
 Open the launcher and wait for **Play**. It checks your existing game and links the new runtime with your [cached ARM64 code](#arm64-cache). Leave at least 512 MiB free for the compiler check. An intact cache avoids a full compile. If the cache is missing or fails verification, the launcher can rebuild from the installed game. **Recompile on device** forces a full build, so skip it for a normal update.
 
@@ -10,7 +10,9 @@ Open the launcher and wait for **Play**. It checks your existing game and links 
 
 **Japanese voices (experimental)** — English is the default. Once **Play** is available, import your own [UNDUB v1.2 patch or prepared PC folder](../undub/README.md) under **Settings → Japanese voices**. Allow an extra 2.5 GB for the installed patch. You can switch languages without recompiling.
 
-**HD textures (experimental in 0.46)** — Open **Settings → HD textures → Choose folder** and select your [extracted Dolphin DDS pack](../README.md#hd-texture-packs). Allow space for a private copy. Start **Play**, then return to **Settings → Advanced → Last performance** to check for **HD textures · In use**.
+**HD textures (experimental)** — Open **Settings → HD textures → Choose folder** and select your [extracted Dolphin DDS pack](../README.md#hd-texture-packs). Allow space for a private copy. Start **Play**, then return to **Settings → Advanced → Last performance** to check for **HD textures · In use**.
+
+**Primitive restart** is on by default. To check how the renderer groups draw calls, open **Settings → Advanced → Last performance** after playing. [Testing and troubleshooting](RESTART.md)
 
 ## Audio
 
@@ -30,7 +32,7 @@ In **Settings** and **Advanced**, **Back** stays in the top left as you scroll. 
 
 ## Pause and controls
 
-**0.46** adds two independent switches in **Settings → Controls** and **Pause → Controls**. The default is A on the bottom and X on top. Enable **Swap A/B** to move A to the right, **Swap X/Y** to move X to the left, or both. Only the physical gamepad during gameplay changes. The launcher, pause menu and touchscreen keep their original controls. Both switches are off by default.
+The two button swaps are independent. Find them in **Settings → Controls** and **Pause → Controls**. The default is A on the bottom and X on top. Enable **Swap A/B** to move A to the right, **Swap X/Y** to move X to the left, or both. Only the physical gamepad during gameplay changes. The launcher, pause menu and touchscreen keep their original controls. Both switches are off by default.
 
 During regular Play, swipe in from an Android Back edge, press Back or Escape, tap the pause icon next to the eye, or click both sticks together (L3 + R3). Guide also works when the system passes it through. Start and Select remain + and −. B keeps its in-game action.
 
@@ -70,7 +72,7 @@ Use Linux x86-64 or WSL2, Python 3.12+, Git, JDK 21, CMake, Ninja, GNU Make, dpk
 python3 android/device/build_device.py
 ```
 
-The builder writes an aligned, unsigned `build/android/device/The-Last-Story-Native-0.46-arm64-v8a-unsigned.apk`. No APK, translated gameplay code or disc image enters the build. All on-device Java classes compile from `java/`. The declarations in `stubs/` are only for the other developer variants.
+The builder writes an aligned, unsigned `build/android/device/The-Last-Story-Native-0.47-arm64-v8a-unsigned.apk`. No APK, translated gameplay code or disc image enters the build. All on-device Java classes compile from `java/`. The declarations in `stubs/` are only for the other developer variants.
 
 The native build stages WiiKit, applies the runtime patches, builds SDL, the RVZ importer and a synthetic four-instruction diagnostic, and compiles all 32 C++ objects used for on-device linking. It builds the [Python launcher](bridge/generator.c) and GNU libiconv from source. The [dependency stage](toolchain/README.md) verifies third-party packages and prepares the CPython 3.14.5 standard library, LLVM and related libraries. Clang 21.1.8 still uses `-O1` for translated gameplay. Only the Android device creates the player's library during normal use.
 
@@ -120,12 +122,14 @@ The largest centre error across these fixtures fell from 58.294 to 0.049 interna
 
 ## Release checks
 
-The 0.46 update, controller swaps and full texture packs still need hardware tests.
+The 0.47 renderer was tested on a Galaxy S25 Ultra at 3× with Smooth 60. Further hardware coverage, especially on Snapdragon 8 Gen 2, is welcome.
+
+- [Compare primitive restart on and off](RESTART.md). Keep the same settings and camera route. Record any flicker, missing triangles and display gaps.
 
 - After installing the game, open **Settings** on a compact landscape screen or with large text. Start a swipe on **Controls**, scroll down to **Advanced** and tap it. Check that **Back** stays visible and that the D-pad reaches the last item on each page.
 - With touch controls off, try both button swaps separately and together while paused. Resume and check all four physical buttons, return to the launcher and confirm the setting survives another launch. Enable touch controls and check that the on-screen X and Y still match their labels.
 - Import a DDS pack, play a scene it covers and check **Last performance** for **HD textures · In use**. Switch to **Use original textures** and compare the same scene.
-- Update an existing 0.44 or 0.45 installation with a valid cache. Check for **Updated using cached ARM64 code**, load a save in English, then [test Japanese playback and switching](../undub/README.md#check-playback).
+- Update an existing 0.44, 0.45 or 0.46 installation with a valid cache. Check for **Updated using cached ARM64 code**, load a save in English, then [test Japanese playback and switching](../undub/README.md#check-playback).
 - Test the exact release-signed APK on hardware. Verify fresh import, cancellation, recovery, save restoration, touch and handheld controls, audio, restart and longer gameplay outside the benchmark route.
 - Back up the external signing key. Verify the published certificate and keep the signed file checksum separate from the unsigned one.
 - Tag the exact build commit and check GitHub’s automatic **Source code (zip)** for the [matching sources and notices](../../DISTRIBUTION.md). The workflow tests both the unsigned device edition and the separate hybrid variant. It does not receive release credentials.

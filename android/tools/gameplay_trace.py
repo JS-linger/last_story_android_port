@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect a TLS Portable 0.15 through 0.46 gameplay capture locally with standard Python 3.
+"""Inspect a TLS Portable 0.15 through 0.47 gameplay capture locally with standard Python 3.
 
 python3 android/tools/gameplay_trace.py --input capture.zip --out trace
 Open trace/index.html or import trace/trace.json into a trace event viewer.
@@ -10,6 +10,7 @@ import base64
 from collections import deque
 import csv
 from html import escape
+import io
 import json
 import math
 from pathlib import Path
@@ -20,7 +21,7 @@ import zipfile
 import zlib
 
 MiB = 1024 * 1024
-MAX_INPUT = 115 * MiB
+MAX_INPUT = 118 * MiB
 SCENE_HEADER = struct.Struct("<8s6IQ24x")
 SCENE = struct.Struct("<QQQII")
 MAX_SCENES = SCENE_HEADER.size + 200 * (SCENE.size + 320 * 180 * 4)
@@ -29,7 +30,12 @@ MOTION_PREFIX = struct.Struct("<QQ8I4f")
 MOTION_STRIDE, MOTION_SLOTS = 512, 256
 MOTION_FIELDS = "frame key draw owner view tag row vertex flags count score limit width height".split()
 MOTION_COLUMNS = MOTION_FIELDS + ["slot", "anomaly", "repaired", "middlePicture", "realPicture"]
+DRAW_FIELDS = ("pieces groups legacyCalls actualCalls restartGroups restartPieces restartCalls "
+               "restartIndices fallbackGroups fallbackCalls stripPieces fanPieces").split()
+DRAW_COLUMNS = DRAW_FIELDS + ["callsSaved", "reductionPct"]
+DRAW_HEADER = ("id,gameFrame," + ",".join(DRAW_FIELDS)).encode("ascii")
 SIZES = {"frames.bin": 8 * MiB, "scenes.bin": MAX_SCENES, "metadata.txt": 16384,
+         "draws.csv": 3 * MiB,
          "weapon.bin": 64 + 120 * 524288,
          "motion.bin": MOTION_HEADER.size + MOTION_SLOTS * MOTION_STRIDE}
 
@@ -240,6 +246,51 @@ def frames(data):
         r["allocations"] = (r["flags"] >> 19) & 63 if textures else None
         r["uploadBlocks"] = r["flags"] >> 25 if textures else None
     return rows, options, graphics, session
+
+
+def attach_draws(data, rows):
+    """Attach 0.47 multi-piece call deltas by picture ID, allowing gaps after interrupted writes."""
+    stream = io.BytesIO(data)
+    if len(data) > SIZES["draws.csv"] or stream.readline().rstrip(b"\r\n") != DRAW_HEADER:
+        raise ValueError("Unexpected draws.csv header or size")
+    by_id = {r["id"]: r for r in rows}
+    # Keep columns in the same order for every frames.csv and HTML row.
+    missing = dict.fromkeys(DRAW_COLUMNS)
+    for r in rows:
+        r.update(missing)
+    previous = 0
+    for number, line in enumerate(stream, 1):
+        if number > CAPACITY or len(line) > 175:
+            raise ValueError("Oversized draws.csv")
+        fields = line.rstrip(b"\r\n").split(b",")
+        if len(fields) != 2 + len(DRAW_FIELDS) or any(not v.isdigit() for v in fields):
+            raise ValueError("Expected unsigned integer columns in draws.csv")
+        pid, game, *values = map(int, fields)
+        r = by_id.get(pid)
+        if r is None or pid <= previous or game != r["gameFrame"] or max(values) > 0xffffffff:
+            raise ValueError("Invalid or mismatched draws.csv record")
+        previous = pid
+        r.update(zip(DRAW_FIELDS, values))
+        before, actual = r["legacyCalls"], r["actualCalls"]
+        if not (r["groups"] <= actual <= before <= r["pieces"]
+                and r["restartGroups"] <= r["restartCalls"] <= r["restartPieces"] <= r["pieces"]
+                and before - actual == r["restartPieces"] - r["restartCalls"]):
+            raise ValueError("Inconsistent draws.csv counters")
+        r["callsSaved"] = before - actual
+        r["reductionPct"] = round(100 * r["callsSaved"] / before, 3) if before else None
+    if not previous:
+        raise ValueError("Empty draws.csv")
+
+
+def draw_totals(rows):
+    samples = [r for r in rows if r.get("actualCalls") is not None]
+    if not samples:
+        return None
+    totals = {k: sum(r[k] for r in samples) for k in [*DRAW_FIELDS, "callsSaved"]}
+    before = totals["legacyCalls"]
+    totals["pictures"] = len(samples)
+    totals["reductionPct"] = round(100 * totals["callsSaved"] / before, 3) if before else None
+    return totals
 
 
 def measure(rows):
@@ -545,6 +596,8 @@ def observations(rows, i):
             notes.append(f"{name} {peak:.2f} ms")
     if max(a["shaderMaxUs"] for a in window) >= 1000:
         notes.append(f"shader {max(a['shaderMaxUs'] for a in window)/1000:.2f} ms")
+    if totals := draw_totals(window):
+        notes.append(f"multi-piece calls {totals['actualCalls']:,} of {totals['legacyCalls']:,} modeled")
     stores = max(a["allocations"] or 0 for a in window)
     if stores:
         notes.append(f"peak allocations {stores}" + ("+" if stores == 63 else ""))
@@ -622,6 +675,20 @@ def report(rows, scenes, title="TLS"):
         f"Loose {count('loose'):,}   ·   Ghosts {count('ghosts'):,}   ·   Pair leaps {count('pairLeap'):,}   ·   "
         f"Far tags {count('tagFar'):,}   ·   New tags {count('tagNew'):,}",
     ]
+    if calls := draw_totals(rows):
+        peak = max(rows, key=lambda r: r["legacyCalls"] if r["legacyCalls"] is not None else -1)
+        reduction = f" ({calls['reductionPct']:.1f}%)" if calls["legacyCalls"] else ""
+        lines += [
+            f"Multi-piece GL calls   ·   {calls['pictures']:,}/{len(rows):,} pictures   ·   "
+            f"0.46 modeled {calls['legacyCalls']:,}   ·   Actual {calls['actualCalls']:,}   ·   "
+            f"Saved {calls['callsSaved']:,}{reduction}",
+            f"Primitive restart   ·   {calls['restartPieces']:,} pieces in {calls['restartGroups']:,} groups"
+            f"   ·   {calls['restartCalls']:,} calls   ·   Individual fallback calls {calls['fallbackCalls']:,}",
+            f"Peak modeled calls at #{peak['id']} (game frame {peak['gameFrame']})   ·   "
+            f"{peak['legacyCalls']:,} modeled → {peak['actualCalls']:,} actual",
+            "Counts cover multi-piece groups since the previous enqueue. Both passes can count toward the first picture.",
+            "The model uses this run's geometry and settings. Check display gaps separately to assess frame pacing.",
+        ]
     if rows[0]["id"] > 1:
         lines.append(f"Partial recording   ·   The first {rows[0]['id']-1:,} pictures are outside this trace.")
     if ts:
@@ -807,6 +874,8 @@ def trace_events(rows):
                 detail = args.copy()
                 if tid == 1:
                     detail.update({k:r[k] for k in FIELDS[17:31]})
+                    if r.get("actualCalls") is not None:
+                        detail.update({k:r[k] for k in DRAW_COLUMNS})
                     if r["allocations"] is not None:
                         detail.update(allocations=r["allocations"], uploadBlocks=r["uploadBlocks"])
                     if r["activity"] is not None:
@@ -882,6 +951,7 @@ summary{cursor:pointer;font-weight:500}pre{overflow:auto;line-height:1.7;font-si
 <select id="marks" aria-label="Go to a user mark"></select>
 <select id="clusters" aria-label="Go to the worst hold in a cluster"></select>
 <select id="gaps" aria-label="Go to a long display gap"></select>
+<select id="callPeaks" aria-label="Go to peak modeled multi-piece draw calls"></select>
 <select id="cuts" aria-label="Go to a camera cut and check the next interval"></select>
 <select id="uneven" aria-label="Go to an uneven pair on a 120 Hz display"></select>
 <select id="jumps" aria-label="Go to a picture jump at a regular display interval"></select>
@@ -904,6 +974,7 @@ summary{cursor:pointer;font-weight:500}pre{overflow:auto;line-height:1.7;font-si
 <div class="flex space"><h2 id="picked"></h2><div class="flex"><button id="prev">← Previous</button><button id="next">Next →</button></div></div>
 <p id="runDetail" style="color:#dab0ff" hidden></p>
 <p id="details"></p>
+<p class="mint" id="callDetail" hidden></p>
 <p id="transition" class="gold" hidden></p>
 <p id="work" hidden></p>
 <div class="flex" id="gpuPanel" hidden><button id="gpuButton" aria-pressed="false">Show GPU flags</button><small id="gpuDetail" hidden></small></div>
@@ -949,6 +1020,7 @@ function options(id,caption,items) {
   items.forEach(i=>{
     const run=runs[frames[i].id];
     const note=id==="missing"?" · "+run.n+" midpoints · "+f(run.ms/1000)+" s":
+      id==="callPeaks"?" · "+num(frames[i].legacyCalls)+" modeled → "+num(frames[i].actualCalls)+" actual":
       id==="guest"?" · "+frames[i].guestEdge:
       id==="cuts"?" · Next "+(frames[i].afterCutMs==null?"unknown":f(frames[i].afterCutMs)+" ms"):
       id==="uneven"?" · "+f(frames[i].gapMs)+" + "+f(frames[i+1].gapMs)+" ms":
@@ -959,6 +1031,9 @@ function options(id,caption,items) {
   node.disabled=!items.length; node.onchange=()=>{if(node.value!=="")select(Number(node.value))};
 }
 options("marks","Marks",marks);
+const callPeaks=frames.map((r,i)=>i).filter(i=>frames[i].legacyCalls>0)
+  .sort((a,b)=>frames[b].legacyCalls-frames[a].legacyCalls).slice(0,20);
+options("callPeaks","Peak multi-piece calls",callPeaks);
 options("guest","Event changes",frames.map((r,i)=>r.guestEdge?i:-1).filter(i=>i>=0));
 options("cuts","Camera cuts",cuts);options("uneven","Uneven pairs at 120 Hz",uneven);
 options("clusters","Hold clusters",peaks);options("jumps","Jumps",jumps);options("gaps","Long gaps",worst);
@@ -1127,11 +1202,17 @@ function select(i) {
   $("runDetail").textContent=run?"Run #"+r.invalidRun+" · "+run.n+" invalid midpoint timestamps over "+f(run.ms/1000,3)+" s · "+run.twice+"/"+run.n+" real spans near two output periods. Midpoint visibility unknown.":"";
   $("slider").value=selected;$("prev").disabled=selected===0;$("next").disabled=selected===last;
   $("marks").value=r.mark?String(selected):"";$("gaps").value=r.gapMs>25?String(selected):"";
+  $("callPeaks").value=callPeaks.includes(selected)?String(selected):"";
   $("picked").textContent=(r.mark?"◆ ":"")+"#"+r.id+" · "+r.kind+" · "+r.status+" · "+t(selected);
   $("details").textContent="Game frame "+r.gameFrame+" · "+r.width+" × "+r.height+" · Segment "+r.segment+" · Display "+(r.displayNs?f(r.displayNs/1e9,3)+" s":"—")+
     " · Advanced "+f(r.advance,0)+" slots · Next swap in "+f(r.nextSwapMs)+" ms · Target error "+f(r.targetErrorMs)+" ms · Latch lead "+f(r.latchLeadMs)+" ms · Matched "+r.matched+
     " · Refused "+r.refused+" · Cuts "+r.cut+" · Behind "+r.behind+" · Links "+r.links+" · Fallback draws "+r.fallback+
     (r.flags&1024?(r.flags&4096?" · 15.5 ms spacing guard":" · 15 ms spacing guard"):"")+(r.flags&2048?" · Queue rephased":"")+textureCounters(r);
+  $("callDetail").hidden=r.actualCalls==null;
+  if(r.actualCalls!=null)$("callDetail").textContent="Multi-piece GL calls since previous enqueue · "+
+    num(r.legacyCalls)+" modeled (0.46) → "+num(r.actualCalls)+" actual · "+num(r.callsSaved)+" saved"+
+    (r.reductionPct==null?"":" ("+f(r.reductionPct,1)+"%)")+" · "+num(r.restartPieces)+" restart pieces in "+
+    num(r.restartCalls)+" calls · "+num(r.fallbackCalls)+" individual fallback calls";
   activityDetail(selected);transitionDetail(selected);
   const body=$("near");body.replaceChildren();
   for(let j=Math.max(0,selected-5);j<=Math.min(last,selected+5);j++){
@@ -1164,10 +1245,18 @@ select(selected);
 def analyze(path, out):
     files = read_capture(path)
     rows, options, graphics, session = frames(files["frames.bin"])
+    # Benchmark splits keep the numeric sidecar beside the original ring.
+    if path.name == "frames.bin" and len(files) == 1:
+        sidecar = path.with_name("draws.csv")
+        if sidecar.is_file() and not sidecar.is_symlink():
+            with sidecar.open("rb") as fp:
+                files["draws.csv"] = fp.read(SIZES["draws.csv"] + 1)
+    if "draws.csv" in files:
+        attach_draws(files["draws.csv"], rows)
     measure(rows)
     images = decode_scenes(files.get("scenes.bin"), {r["id"]: i for i, r in enumerate(rows)}, session)
     metadata = files.get("metadata.txt", b"").decode("utf8", "replace")
-    supported = {f"version=0.{minor}" for minor in range(15, 47)} | {"version=0.34.1", "version=0.42.1"}
+    supported = {f"version=0.{minor}" for minor in range(15, 48)} | {"version=0.34.1", "version=0.42.1"}
     version = next((line[8:] for line in metadata.splitlines() if line in supported), "")
     title = "TLS " + version if version else "TLS"
     summary, worst = report(rows, images, title)

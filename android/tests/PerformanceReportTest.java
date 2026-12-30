@@ -44,6 +44,11 @@ public final class PerformanceReportTest {
 
     private static void checkAudio() throws Exception {
         String version = HEADER.replace("0.6", "0.46");
+        String restart = HEADER.replace("0.6", "0.47") + "ES strips: primitive restart (16-bit)\n"
+                + READY + "perf: multi-piece | legacy 100 actual 10 restart groups 5 individual 2\n"
+                + READY + "perf: multi-piece | legacy 20 actual 20 restart groups 0 individual 20\n";
+        check(read(restart), "TLS 0.47", "Primitive restart", "30 issued / 120 estimated without restart",
+                "75.0% fewer calls · 5 restart groups");
         String balanced = "audio: output Balanced AAudio 48000 Hz 768 frames\n";
         String original = "audio: output Original AAudio 44100 Hz 256 frames\n";
         String compat = "audio: output Compatibility openslES 48000 Hz 1024 frames\n";

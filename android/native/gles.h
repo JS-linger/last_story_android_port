@@ -3,6 +3,7 @@
 #pragma once
 #include <GLES3/gl32.h>
 #include <cstdint>
+#include "draw_stats.h"
 
 #define WIIKIT_GL_FUNCS(X)
 
@@ -20,9 +21,12 @@ inline void glClearDepth(double z) { glClearDepthf(static_cast<float>(z)); }
 void glViewportIndexedf(GLuint, GLfloat x, GLfloat y, GLfloat width, GLfloat height);
 // Counts cover only multi-piece GX submissions on the calling render thread.
 // Each call into the driver counts once, including an EXT multi-draw call.
-struct TlsDrawStats { uint64_t pieces, calls; };
 TlsDrawStats tls_gles_draw_stats();
 void tls_gles_batch(bool enabled);
+void tls_gles_restart(bool enabled);
+// Renderer thread only. The supplied VAO and its quad EBO stay owned by WiiKit.
+bool tls_gles_restart_start(GLuint vao, GLuint restore_ibo);
+void tls_gles_restart_stop();
 void glMultiDrawArrays(GLenum mode, const GLint* first, const GLsizei* count, GLsizei n);
 // video.cpp uses this adapter exclusively with the built-in quad index table.
 void glMultiDrawElementsBaseVertex(GLenum mode, const GLsizei* count, GLenum type,

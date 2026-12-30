@@ -31,7 +31,7 @@ class SuiteTests(unittest.TestCase):
                 self.assertEqual(info["fixture"], "qa/" + name + ".bin")
                 self.assertEqual(info["audio_mode"], 1)
                 self.assertEqual((info["version"], info["cpu"], info["llvm"], info["optimisation"]),
-                                 ("0.46", "device-wiikit", "21.1.8", "O1"))
+                                 ("0.47", "device-wiikit", "21.1.8", "O1"))
                 self.assertEqual((info["prepared_sources"], info["code_age_s"], info["code_bytes"]),
                                  (97, 600, 61215840))
                 self.assertTrue(info["route"]["motion"])

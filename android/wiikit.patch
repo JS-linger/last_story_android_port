@@ -1207,7 +1207,7 @@ index 7f75a01..97c3b49 100644
  } gpu_load;
 
  void exec(const Buf& buf) {
-@@ -3584,19 +3810,62 @@ void state_load(const GXState& s) {
+@@ -3584,19 +3810,63 @@ void state_load(const GXState& s) {
 
  // A frame complete (its XFB copy just made): its halfway frame drawn from
  // its record, then the record kept as the frame before.
@@ -1262,6 +1262,7 @@ index 7f75a01..97c3b49 100644
 +        if (!mid) phone_queue.completed_frame();
 +        if (tls_trace::active()) {
 +            trace_work.frame = cnt.frames;
++            trace_work.draws = tls_gles_draw_stats();
 +            trace_work.steps = {
 +                cnt.draws, cnt.linked, trace_learned, trace_fallback, ist.cuts, ist.busy,
 +                ist.matched, ist.refused, ist.by_place, ist.loose, ist.ghosts, ist.pair_leap,
@@ -1279,7 +1280,7 @@ index 7f75a01..97c3b49 100644
      if (pres_on) {
          GLsync f = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
          glFlush();                                               // so the presenter's wait on it can end
-@@ -3616,6 +3885,9 @@ int show_put(const Tex& t, bool mid = false, int hold = 1) {
+@@ -3616,6 +3886,9 @@ int show_put(const Tex& t, bool mid = false, int hold = 1) {
          return k;
      }
      showq.push_back(k);
@@ -1289,7 +1290,7 @@ index 7f75a01..97c3b49 100644
      // too many waiting (the renderer caught up after a stall): a halfway
      // frame goes first, the oldest one; a real frame only when none is
      // (a skipped halfway frame is a 30 fps moment, a skipped real one a jump)
-@@ -3748,7 +4020,32 @@ void change_scale(float to) {
+@@ -3748,7 +4021,32 @@ void change_scale(float to) {
      ps_valid = false;
  }
 
@@ -1322,7 +1323,7 @@ index 7f75a01..97c3b49 100644
      uint32_t shown = last_xfb;
      if (static int was = -1; was != g_script_level) {           // testing: "*3" draws nothing, to get somewhere quickly
          if (g_script_level == 3) glEnable(0x8C89); else if (was == 3) glDisable(0x8C89);
-@@ -3793,21 +4090,60 @@ void interp_frame_end() {
+@@ -3793,21 +4091,60 @@ void interp_frame_end() {
          }
          gpu.push_back(glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0));
      }
@@ -1390,7 +1391,7 @@ index 7f75a01..97c3b49 100644
          tex_ups.swap(tex_ups_cur);
          for (int pass = 0; pass < mids; ++pass) {
              mid_at((float)(pass + 1) / (float)(mids + 1));
-@@ -3817,7 +4153,11 @@ void interp_frame_end() {
+@@ -3817,7 +4154,11 @@ void interp_frame_end() {
              std::swap(efb_fbo, mid_fbo);
              std::swap(efb_col, mid_col);
              std::swap(efb_dep, mid_dep);
@@ -1402,7 +1403,7 @@ index 7f75a01..97c3b49 100644
              occ_key.clear();
              prev_used.clear();
              occ_loose.clear();
-@@ -3835,6 +4175,9 @@ void interp_frame_end() {
+@@ -3835,6 +4176,9 @@ void interp_frame_end() {
              exec_again();
              const double pass_ms = std::chrono::duration<double, std::milli>(Clock::now() - tm).count();
              if (g_vperf_on) g_vperf.mid += (uint64_t)(pass_ms * 1e6);
@@ -1412,7 +1413,7 @@ index 7f75a01..97c3b49 100644
              mid_ms_avg += (pass_ms - mid_ms_avg) * 0.1;
              mid_mode = false;
              ghosts_on = false;
-@@ -4003,13 +4346,7 @@ void interp_frame_end() {
+@@ -4003,13 +4347,7 @@ void interp_frame_end() {
      bool gone = false;
      for (auto it = tags.begin(); it != tags.end();) {
          auto& r = it->second;
@@ -1427,7 +1428,7 @@ index 7f75a01..97c3b49 100644
          if (r.prev.empty()) { it = tags.erase(it); gone = true; } else ++it;
      }
      if (gone) std::fill(tag_slots.begin(), tag_slots.end(), TagSlot{});
-@@ -4028,7 +4365,7 @@ void interp_frame_end() {
+@@ -4028,7 +4366,7 @@ void interp_frame_end() {
      fr_cur.segs.clear();
      fr_cur.counts.clear();
      fr_cur.draws.clear();
@@ -1436,7 +1437,7 @@ index 7f75a01..97c3b49 100644
      fr_cur.copies.clear();
      prev_by_key.clear();
      prev_by_loose.clear();
-@@ -4898,6 +5235,10 @@ void present() {
+@@ -4898,6 +5236,10 @@ void present() {
      glClearColor(0, 0, 0, 1);
      glClear(GL_COLOR_BUFFER_BIT);
      const Tex* shown = nullptr;
@@ -1447,7 +1448,7 @@ index 7f75a01..97c3b49 100644
      if (opt.interpolate) {                                       // the frames in their own order, one a retrace
          if (!showq.empty()) {
              showing = showq.front();
-@@ -4909,7 +5250,12 @@ void present() {
+@@ -4909,7 +5251,12 @@ void present() {
      if (!shown) {
          auto it = xfbs.find(xfb_addr.load());
          if (it == xfbs.end()) it = xfbs.find(last_xfb);
@@ -1461,7 +1462,7 @@ index 7f75a01..97c3b49 100644
      }
      if (shown && shown->name && ww > 0 && wh > 0) {
          const Tex& t = *shown;
-@@ -4937,7 +5283,32 @@ void present() {
+@@ -4937,7 +5284,32 @@ void present() {
          write_png(std::string(opt.dump_dir) + name, ww, wh, flip.data());
      }
      tell_when_bright(ww, wh);
@@ -1495,7 +1496,7 @@ index 7f75a01..97c3b49 100644
  }
 
  void setup() {
-@@ -4958,7 +5329,7 @@ void setup() {
+@@ -4958,7 +5330,7 @@ void setup() {
      glNamedFramebufferTexture(efb_fbo, GL_COLOR_ATTACHMENT0, efb_col, 0);
      glNamedFramebufferTexture(efb_fbo, GL_DEPTH_ATTACHMENT, efb_dep, 0);
      if (glCheckNamedFramebufferStatus(efb_fbo, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
@@ -1504,7 +1505,7 @@ index 7f75a01..97c3b49 100644
      if (opt.interpolate) {
          for (auto [fbo, col, dep] : {std::tuple<GLuint*, GLuint*, GLuint*>{&mid_fbo, &mid_col, &mid_dep},
                                       {&start_fbo, &start_col, &start_dep}}) {
-@@ -4987,7 +5358,7 @@ void setup() {
+@@ -4987,7 +5359,7 @@ void setup() {
      const size_t vbo_all = (KEPT_VTX_AT + KEPT_VTX) * sizeof(GVtx);
      glNamedBufferStorage(vbo, (GLsizeiptr)vbo_all, nullptr, map);
      vbo_ptr = static_cast<uint8_t*>(glMapNamedBufferRange(vbo, 0, (GLsizeiptr)vbo_all, map));
@@ -1513,7 +1514,7 @@ index 7f75a01..97c3b49 100644
      std::vector<uint32_t> qi;
      for (uint32_t k = 0; k < 0x10000 / 4; ++k)
          for (uint32_t d : {0u, 1u, 2u, 0u, 2u, 3u}) qi.push_back(4 * k + d);
-@@ -4995,8 +5366,9 @@ void setup() {
+@@ -4995,8 +5367,9 @@ void setup() {
      const size_t ibo_all = (KEPT_IDX_AT + KEPT_IDX) * 4;
      glNamedBufferStorage(quad_ibo, (GLsizeiptr)ibo_all, nullptr, map);
      ibo_ptr = static_cast<uint32_t*>(glMapNamedBufferRange(quad_ibo, 0, (GLsizeiptr)ibo_all, map));
@@ -1524,7 +1525,7 @@ index 7f75a01..97c3b49 100644
      glCreateVertexArrays(1, &vao);
      glCreateVertexArrays(1, &empty_vao);
      glVertexArrayVertexBuffer(vao, 0, vbo, 0, sizeof(GVtx));
-@@ -5026,7 +5398,7 @@ void setup() {
+@@ -5026,7 +5399,7 @@ void setup() {
      glCreateBuffers(1, &ubo_ring);
      glNamedBufferStorage(ubo_ring, UBO_CAP, nullptr, map);
      ubo_ptr = static_cast<uint8_t*>(glMapNamedBufferRange(ubo_ring, 0, UBO_CAP, map));
@@ -1533,7 +1534,7 @@ index 7f75a01..97c3b49 100644
      GLint ua = 256;
      glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &ua);
      ubo_align = (size_t)std::max(ua, 16);
-@@ -5053,16 +5425,45 @@ void setup() {
+@@ -5053,16 +5426,46 @@ void setup() {
      glSamplerParameteri(own_sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
 
      copy_prog = link(FULLSCREEN_VS, COPY_FS);
@@ -1545,6 +1546,7 @@ index 7f75a01..97c3b49 100644
 +#ifdef TLS_PORTABLE
 +    fast_scene = !std::getenv("TLS_021_UPLOADS") && !std::getenv("WIIKIT_INTERPDUMP") &&
 +                 !std::getenv("WIIKIT_NORASTER") && !std::getenv("WIIKIT_FLASHFIX");
++    tls_gles_restart_start(vao, quad_ibo);
 +    tls_gles_unpack_start();
 +    const auto shader_begin = Clock::now();
 +    phone_prepare = !opt.shader_cache.empty() && !std::getenv("TLS_SYNC_SHADERS");
@@ -1580,7 +1582,7 @@ index 7f75a01..97c3b49 100644
  // ---- the game's side ------------------------------------------------------------------------------
  bool video_enabled() { return opt.enabled; }
  void video_configure(const VideoOptions& o) { opt = o; S = std::clamp(std::round(o.scale * 4) / 4, 1.0f, 8.0f); }
-@@ -5080,7 +5481,11 @@ bool video_submit(std::vector<uint8_t>& rec, int frames, int wait_ms) {
+@@ -5080,7 +5483,11 @@ bool video_submit(std::vector<uint8_t>& rec, int frames, int wait_ms) {
      bool ok = true;
      if (wait_ms < 0) q_space.wait(lk, room);
      else ok = q_space.wait_for(lk, std::chrono::milliseconds(wait_ms), room);
@@ -1593,7 +1595,7 @@ index 7f75a01..97c3b49 100644
      if (!ok) return false;
      q.push_back(Chunk{std::move(rec), frames});
      q_frames += frames;
-@@ -5150,6 +5555,10 @@ bool video_copy_read(std::vector<CopyRead>& reads) {
+@@ -5150,6 +5557,10 @@ bool video_copy_read(std::vector<CopyRead>& reads) {
 
  void video_set_xfb(uint32_t a) { xfb_addr.store(a); }
  void video_set_lines(uint32_t n) { vi_lines.store(n); }
@@ -1604,7 +1606,7 @@ index 7f75a01..97c3b49 100644
  std::atomic<bool> want_relative{false};
  std::mutex motion_mx;
  float motion_x = 0, motion_y = 0;
-@@ -5164,9 +5573,28 @@ PadState video_pad() {
+@@ -5164,9 +5575,28 @@ PadState video_pad() {
      std::lock_guard<std::mutex> lk(pad_mx);
      return pad;
  }
@@ -1636,7 +1638,7 @@ index 7f75a01..97c3b49 100644
  }
  void video_set_rumble(int chan, bool on) {
      if (chan >= 0 && chan < 4) rumble_want[chan] = on;
-@@ -5188,9 +5613,9 @@ int video_link_helper() {
+@@ -5188,9 +5615,9 @@ int video_link_helper() {
      if (nice(5) == -1) {}
  #endif
      if (!SDL_Init(SDL_INIT_VIDEO)) return 1;
@@ -1649,7 +1651,7 @@ index 7f75a01..97c3b49 100644
      SDL_Window* w = SDL_CreateWindow("shaders", 1, 1, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
      if (!w || !SDL_GL_CreateContext(w) || !gl_load()) return 1;
      auto put = [](const void* p, size_t n) { return std::fwrite(p, 1, n, stdout) == n; };
-@@ -5227,9 +5652,9 @@ int video_prepare_shaders(const char* cache, int part, int parts) {
+@@ -5227,9 +5654,9 @@ int video_prepare_shaders(const char* cache, int part, int parts) {
      namespace fs = std::filesystem;
      opt.shader_cache = cache;
      if (!SDL_Init(SDL_INIT_VIDEO)) return 1;
@@ -1662,7 +1664,7 @@ index 7f75a01..97c3b49 100644
      SDL_Window* w = SDL_CreateWindow("shaders", 1, 1, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
      if (!w || !SDL_GL_CreateContext(w) || !gl_load()) return 1;
      if (part == 0) {
-@@ -5272,9 +5697,9 @@ int video_prepare_shaders(const char* cache, int part, int parts) {
+@@ -5272,9 +5699,9 @@ int video_prepare_shaders(const char* cache, int part, int parts) {
  // ---- the window --------------------------------------------------------------------------------
  void video_run(const char* title) {
      if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) rt_die("video: SDL_Init: %s", SDL_GetError());
@@ -1675,7 +1677,7 @@ index 7f75a01..97c3b49 100644
      SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
      bool debug = std::getenv("WIIKIT_GLDEBUG") != nullptr;
      if (debug) SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG);
-@@ -5291,13 +5716,12 @@ void video_run(const char* title) {
+@@ -5291,13 +5718,12 @@ void video_run(const char* title) {
      if (const char* e = std::getenv("WIIKIT_ICON"))         // a .bmp: the window's icon (Windows takes the program's own)
          if (SDL_Surface* s = SDL_LoadBMP(e)) { SDL_SetWindowIcon(win, s); SDL_DestroySurface(s); }
      SDL_GLContext ctx = SDL_GL_CreateContext(win);
@@ -1691,7 +1693,7 @@ index 7f75a01..97c3b49 100644
      rt_log("video: %s, %s", (const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
      if (debug) {
          glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
-@@ -5326,6 +5750,7 @@ void video_run(const char* title) {
+@@ -5326,6 +5752,7 @@ void video_run(const char* title) {
      rt_log("video: internal resolution x%.2f (EFB %d x %d), %s", S, at_scale(EFB_W), at_scale(EFB_H),
             S_most > S_least ? "adjusted to the graphics chip's load" : "fixed");
      setup();
@@ -1699,7 +1701,7 @@ index 7f75a01..97c3b49 100644
      if (opt.interpolate && !std::getenv("WIIKIT_OLD_PRESENT")) {
          SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1);
          SDL_GLContext pctx = SDL_GL_CreateContext(win);
-@@ -5344,6 +5769,44 @@ void video_run(const char* title) {
+@@ -5344,6 +5771,44 @@ void video_run(const char* title) {
          }
      }
 
@@ -1744,7 +1746,7 @@ index 7f75a01..97c3b49 100644
      auto t0 = Clock::now(), t_title = t0;
      double slowest_ms = 0;                             // the renderer's slowest step this second (perf log)
      uint64_t frames_then = 0;
-@@ -5354,7 +5817,9 @@ void video_run(const char* title) {
+@@ -5354,7 +5819,9 @@ void video_run(const char* title) {
          SDL_Event e;
          bool quit = false;
          while (SDL_PollEvent(&e)) {
@@ -1755,7 +1757,7 @@ index 7f75a01..97c3b49 100644
              if (e.type == SDL_EVENT_GAMEPAD_ADDED) pad_added(e.gdevice.which);
              if (e.type == SDL_EVENT_GAMEPAD_REMOVED) pad_removed(e.gdevice.which);
              // F11 or Alt+Enter: fullscreen and back
-@@ -5379,7 +5844,7 @@ void video_run(const char* title) {
+@@ -5379,7 +5846,7 @@ void video_run(const char* title) {
              // Esc: the port's menu in place of the Wii's Home Button menu.
              // While it is open the renderer stops, and the game with it as
              // soon as its FIFO record queue is full.
@@ -1764,7 +1766,7 @@ index 7f75a01..97c3b49 100644
                  const SDL_MessageBoxButtonData buttons[] = {
                      {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Resume"},
                      {0, 1, "Quit"}};
-@@ -5406,7 +5871,22 @@ void video_run(const char* title) {
+@@ -5406,7 +5873,22 @@ void video_run(const char* title) {
          }
          auto now = Clock::now();
          if (opt.quit_after > 0 && std::chrono::duration<double>(now - t0).count() > opt.quit_after) quit = true;
@@ -1787,20 +1789,21 @@ index 7f75a01..97c3b49 100644
              if (standin) rt_log("video: %llu draws made with the stand-in program", (unsigned long long)standin_draws);
              if (lj_on) rt_log("video: %llu draws left out while their shaders were linked aside", (unsigned long long)lj_skipped);
              rt_log("video: %llu frames, %llu presents, %llu draws, %llu programs (%llu linked, %llu from the shader cache)",
-@@ -5429,6 +5909,12 @@ void video_run(const char* title) {
+@@ -5429,6 +5911,13 @@ void video_run(const char* title) {
                         (unsigned long long)ist.post_named, (unsigned long long)ist.post_moving, (unsigned long long)ist.post_used, (unsigned long long)ist.post_norow, (unsigned long long)ist.post_copy,
                         (unsigned long long)ist.view_frames, (unsigned long long)ist.view_static, (unsigned long long)ist.view_moving, (unsigned long long)ist.view_new, (unsigned long long)ist.view_repaired, (unsigned long long)pres_flashes.load(), (unsigned long long)ist.scene_tc, (unsigned long long)ist.ghost_still, (unsigned long long)ist.ghost_noview, (unsigned long long)ist.pair_near, (unsigned long long)ist.pair_newcomer, (unsigned long long)ist.pair_leap);
                  if (ist.post_still) rt_log("video: of the post matrices %llu stood still, %llu were another piece's; %llu draws of bodies by the camera, %llu reflections", (unsigned long long)ist.post_still, (unsigned long long)ist.post_other, (unsigned long long)ist.post_camera, (unsigned long long)ist.mirrors);
 +#ifdef TLS_PORTABLE
 +            if (!lifecycle.suspended()) {
 +                phone_queue.shutdown();
++                tls_gles_restart_stop();
 +                tls_gles_unpack_stop();
 +            }
 +#endif
              gx_report();
              std::fflush(stdout);
              std::_Exit(0);
-@@ -5446,6 +5932,37 @@ void video_run(const char* title) {
+@@ -5446,6 +5935,37 @@ void video_run(const char* title) {
          }
          if (now - t_title >= std::chrono::seconds(1)) {
              double s = std::chrono::duration<double>(now - t_title).count();
@@ -1838,7 +1841,7 @@ index 7f75a01..97c3b49 100644
              char buf[256];
              static uint64_t shown_then = 0;
              uint64_t shown_was = shown_then;
-@@ -5510,11 +6027,24 @@ void video_run(const char* title) {
+@@ -5510,11 +6030,24 @@ void video_run(const char* title) {
              {
                  std::lock_guard<std::mutex> lk(qmx);
                  if (q.empty()) break;
@@ -1864,7 +1867,7 @@ index 7f75a01..97c3b49 100644
              uint64_t linked0 = cnt.linked, draws0 = cnt.draws;
              hc = {};
              exec_frames = c.frames;
-@@ -5535,6 +6065,11 @@ void video_run(const char* title) {
+@@ -5535,6 +6068,11 @@ void video_run(const char* title) {
              exec(buf);
              buf.reset();
              exec_frames = 0;
@@ -1876,7 +1879,7 @@ index 7f75a01..97c3b49 100644
              if (g_vperf_on) {
                  uint64_t ns = (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - te).count();
                  g_vperf.draw += ns;
-@@ -5567,6 +6102,13 @@ void video_run(const char* title) {
+@@ -5567,6 +6105,13 @@ void video_run(const char* title) {
          // was thrown away (Chris's log: 3792 of 30506, the shaking)
          static Clock::time_point last_shown;
          bool due = r != seen && !pres_on;
@@ -1890,7 +1893,7 @@ index 7f75a01..97c3b49 100644
          if (opt.interpolate && !pres_on) {
              double since = std::chrono::duration<double, std::milli>(Clock::now() - last_shown).count();
              due = !showq.empty() && (since >= 16.6 || showq.size() >= 3);
-@@ -5577,13 +6119,32 @@ void video_run(const char* title) {
+@@ -5577,13 +6122,32 @@ void video_run(const char* title) {
              seen = r;
              auto tp = Clock::now();
              last_shown = tp;

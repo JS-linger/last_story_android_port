@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Split a private TLS 0.20 through 0.46 benchmark into per-pass timings and reusable QA inputs.
+"""Split a private TLS 0.20 through 0.47 benchmark into per-pass timings and reusable QA inputs.
 
 python3 android/tools/benchmark_trace.py --input suite.zip --out run20
 python3 android/tools/gameplay_trace.py --input run20/pass0/frames.bin --out plots
@@ -24,16 +24,18 @@ import gameplay_trace as trace
 
 FRAMES = trace.HEADER.size + trace.CAPACITY * trace.RECORD.size
 PASSES = [f"pass{i}" for i in range(6)]
+MAX_SUITE = 28 * trace.MiB + len(PASSES) * trace.SIZES["draws.csv"]
 LIMITS = {"summary.txt": 128 * 1024}
 for name in PASSES:
     LIMITS[name + "/frames.bin"] = FRAMES
+    LIMITS[name + "/draws.csv"] = trace.SIZES["draws.csv"]
     LIMITS[name + "/events.tsv"] = LIMITS[name + "/metadata.txt"] = 64 * 1024
 
 
 def read_suite(path):
     """Accept only the timing members emitted by BenchmarkArchive.java."""
-    if path.is_symlink() or not path.is_file() or not 22 <= path.stat().st_size <= 28 * trace.MiB:
-        raise ValueError("Expected a regular benchmark ZIP up to 28 MiB")
+    if path.is_symlink() or not path.is_file() or not 22 <= path.stat().st_size <= MAX_SUITE:
+        raise ValueError(f"Expected a regular benchmark ZIP up to {MAX_SUITE // trace.MiB} MiB")
     parts = {}
     with path.open("rb") as src:
         # Bound the central directory before zipfile allocates a list of entries.
@@ -106,17 +108,26 @@ def inspect(parts, i):
     evidence = route(parts.get(name + "/events.tsv", b""), fast)
     result = {"fast_forward": fast, "route": evidence}
     data = parts.get(name + "/frames.bin")
+    calls = parts.get(name + "/draws.csv")
     if data is None:
+        if calls is not None:
+            raise ValueError(f"Missing timing ring for {name}/draws.csv")
         return dict(result, reason="No trace")
     rows, perf, graphics, session = trace.frames(data)
     _, version, _, _, _, last, *_ = trace.HEADER.unpack_from(data)
     if version != 2 or not session or not 0 < last <= 1 << 60:
         raise ValueError(f"Invalid benchmark header in {name}")
     result.update(performance=perf, graphics=graphics, pictures=len(rows), shaders=shader_counts(rows))
+    if calls is not None:
+        trace.attach_draws(calls, rows)
+        result["multi_piece_calls"] = trace.draw_totals(rows)
     if not evidence:
         return dict(result, reason="Incomplete or unconfirmed route")
     start, end = evidence["edges_ns"][2:]
-    gameplay = shader_counts([r for r in rows if start <= r["enqueueNs"] < end])
+    gameplay_rows = [r for r in rows if start <= r["enqueueNs"] < end]
+    gameplay = shader_counts(gameplay_rows)
+    if calls is not None:
+        result["gameplay_multi_piece_calls"] = trace.draw_totals(gameplay_rows)
     result["gameplay_shaders"] = gameplay
     if gameplay["draws"] and gameplay["draws"] == gameplay["fallback"]:
         return dict(result, reason="Only fallback shaders during gameplay")
@@ -129,12 +140,12 @@ def inspect(parts, i):
             return dict(result, reason="Ambiguous metadata")
         meta[key] = value
     version = meta.get("version")
-    if version not in ("0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.29", "0.30", "0.31", "0.32", "0.33", "0.34", "0.34.1", "0.35", "0.36", "0.37", "0.38", "0.39", "0.40", "0.41", "0.42", "0.42.1", "0.43", "0.44", "0.45", "0.46"):
+    if version not in ("0.20", "0.21", "0.22", "0.23", "0.24", "0.25", "0.26", "0.27", "0.28", "0.29", "0.30", "0.31", "0.32", "0.33", "0.34", "0.34.1", "0.35", "0.36", "0.37", "0.38", "0.39", "0.40", "0.41", "0.42", "0.42.1", "0.43", "0.44", "0.45", "0.46", "0.47"):
         return dict(result, reason="Unrecognised benchmark version")
     result["version"] = version
     if meta.get("audio_mode") in ("0", "1", "2"):
         result["audio_mode"] = int(meta["audio_mode"])
-    if version in ("0.27", "0.28", "0.29", "0.30", "0.31", "0.32", "0.33", "0.34", "0.34.1", "0.35", "0.36", "0.37", "0.38", "0.39", "0.40", "0.41", "0.42", "0.42.1", "0.43", "0.44", "0.45", "0.46"):
+    if version in ("0.27", "0.28", "0.29", "0.30", "0.31", "0.32", "0.33", "0.34", "0.34.1", "0.35", "0.36", "0.37", "0.38", "0.39", "0.40", "0.41", "0.42", "0.42.1", "0.43", "0.44", "0.45", "0.46", "0.47"):
         result["cpu"] = meta.get("cpu", "")
         for key in ("prepared_sources", "code_bytes", "code_age_s"):
             value = meta.get(key, "")
@@ -152,7 +163,7 @@ def inspect(parts, i):
     if not required.items() <= meta.items():
         return dict(result, reason="Incomplete, mismatched or unscored pass")
     # Match the native preset checks and exclude display interruptions.
-    earlier = {"0.20": 16384, "0.21": 65536, "0.22": 131072, "0.23": 131072, "0.24": 131072, "0.25": 131072, "0.26": 131072, "0.27": 131072, "0.28": 131072, "0.29": 131072, "0.30": 131072, "0.31": 131072, "0.32": 131072, "0.33": 131072, "0.34": 131072, "0.34.1": 131072, "0.35": 131072, "0.36": 131072, "0.37": 131072, "0.38": 131072, "0.39": 131072, "0.40": 131072, "0.41": 131072, "0.42": 131072, "0.42.1": 131072, "0.43": 131072, "0.44": 131072, "0.45": 131072, "0.46": 131072}[version]
+    earlier = {"0.20": 16384, "0.21": 65536, "0.22": 131072, "0.23": 131072, "0.24": 131072, "0.25": 131072, "0.26": 131072, "0.27": 131072, "0.28": 131072, "0.29": 131072, "0.30": 131072, "0.31": 131072, "0.32": 131072, "0.33": 131072, "0.34": 131072, "0.34.1": 131072, "0.35": 131072, "0.36": 131072, "0.37": 131072, "0.38": 131072, "0.39": 131072, "0.40": 131072, "0.41": 131072, "0.42": 131072, "0.42.1": 131072, "0.43": 131072, "0.44": 131072, "0.45": 131072, "0.46": 131072, "0.47": 131072}[version]
     if (perf, graphics) != [(3, 12), (3 | earlier, 12), (3, 12 | 32 | 512)][i // 2]:
         return dict(result, reason="Unexpected preset")
     edges = evidence["edges_ns"]
@@ -254,6 +265,9 @@ def main():
     index = split(args.input, args.out)
     for name, info in index.items():
         print(name, info.get("fixture") or info["reason"])
+        if calls := info.get("multi_piece_calls"):
+            print(f"  Multi-piece GL calls   ·   0.46 modeled {calls['legacyCalls']:,}   ·   "
+                  f"Actual {calls['actualCalls']:,}   ·   Saved {calls['callsSaved']:,}")
     if args.compare_targets:
         print("Requests under 12 ms ahead of recorded swap. Actual display FPS requires device timing.")
         results = {}

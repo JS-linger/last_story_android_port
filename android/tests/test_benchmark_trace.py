@@ -84,6 +84,30 @@ class BenchmarkTraceTests(unittest.TestCase):
         self.assertEqual(info["shaders"], dict(draws=24600, fallback=24600, links=0, learned=246))
         self.assertEqual(info["gameplay_shaders"], dict(draws=12000, fallback=12000, links=0, learned=120))
 
+    def test_draws_sidecar_in_pass(self):
+        parts = fixture(1)
+        key = "pass1/metadata.txt"
+        parts[key] = parts[key].replace(b"0.20", b"0.47") + b"prepared_sources=80\n"
+        calls = trace.DRAW_HEADER + b"\n1,1,8,1,8,1,1,8,1,39,0,0,8,0\n123,62,3,1,3,1,1,3,1,11,0,0,3,0\n"
+        parts["pass1/draws.csv"] = calls
+        self.write(parts)
+        info = bench.split(self.src, self.out)["pass1"]
+        self.assertIn("fixture", info)
+        self.assertEqual(info["multi_piece_calls"]["callsSaved"], 9)
+        self.assertEqual(info["gameplay_multi_piece_calls"]["callsSaved"], 2)
+        self.assertEqual((self.out / "pass1/draws.csv").read_bytes(), calls)
+        summary = trace.analyze(self.out / "pass1/frames.bin", self.root / "report")
+        self.assertIn("0.46 modeled 11", summary)
+        self.assertIn("Saved 9", summary)
+
+    def test_reject_mismatched_draws(self):
+        key = "pass0/draws.csv"
+        calls = trace.DRAW_HEADER + b"\n1,99,8,1,8,1,1,8,1,39,0,0,8,0\n"
+        self.write({key: calls})
+        self.rejected()
+        self.write({**fixture(0), key: calls})
+        self.rejected()
+
     def test_target_pairs_on_partial_run(self):
         # A partial display report can still have complete request times.
         parts = fixture(1)

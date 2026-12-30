@@ -62,6 +62,9 @@ final class PerformanceReport {
     private static final Pattern FRAME = Pattern.compile("perf: " + N + " fps \\(\\d+ in " + N
             + "s\\) links " + N + " \\| per frame: draws " + N + " render " + N + " present " + N
             + " readback " + N + " queue " + N + " idle " + N + " ms \\| CPU app " + N + "% render " + N + "%");
+    private static final Pattern MULTI = Pattern.compile("perf: multi-piece \\| legacy " + COUNT
+            + " actual " + COUNT + " restart groups " + COUNT + " individual " + COUNT);
+    private long legacyCalls, actualCalls, restartGroups;
     private static final Pattern STAGES = Pattern.compile("perf: renderer per frame ms \\| shaders " + N
             + " state " + N + " uniforms " + N + " textures " + N + " vertices " + N + " draw " + N
             + " copy " + N + " upload " + N + " \\| batches " + N + " pieces in " + N + " calls");
@@ -208,7 +211,7 @@ final class PerformanceReport {
                 cpu = "TLS " + header.group(1) + " · " + header.group(2);
                 sampled = "0.14".equals(header.group(1)) || "0.15".equals(header.group(1))
                         || "0.16".equals(header.group(1)) || "0.17".equals(header.group(1)) || "0.18".equals(header.group(1)) || "0.19".equals(header.group(1)) || "0.20".equals(header.group(1)) || "0.21".equals(header.group(1)) || "0.22".equals(header.group(1)) || "0.23".equals(header.group(1)) || "0.27".equals(header.group(1)) || "0.28".equals(header.group(1)) || "0.29".equals(header.group(1)) || "0.30".equals(header.group(1)) || "0.31".equals(header.group(1)) || "0.32".equals(header.group(1)) || "0.33".equals(header.group(1)) || "0.34".equals(header.group(1)) || "0.35".equals(header.group(1)) || "0.36".equals(header.group(1)) || "0.37".equals(header.group(1)) || "0.38".equals(header.group(1)) || "0.39".equals(header.group(1)) || "0.40".equals(header.group(1)) || "0.41".equals(header.group(1)) || "0.42".equals(header.group(1)) || "0.43".equals(header.group(1)) || "0.44".equals(header.group(1))
-                        || "0.45".equals(header.group(1)) || "0.46".equals(header.group(1));
+                        || "0.45".equals(header.group(1)) || "0.46".equals(header.group(1)) || "0.47".equals(header.group(1));
                 requested = "requested".equals(header.group(3));
                 disabled = "off".equals(header.group(3));
                 if (line.contains("batching off")) strips = "Batching disabled";
@@ -269,10 +272,23 @@ final class PerformanceReport {
                 if (error.find()) rejected = "  ·  GL 0x" + error.group(1);
             }
         } else if (line.startsWith("ES strips:")) {
-            if (line.contains("individual calls")) strips = "Individual strip calls";
+            if (line.contains("primitive restart")) strips = "Primitive restart";
+            else if (line.contains("individual calls")) strips = "Individual strip calls";
             else if (line.contains("EXT multi-draw")) strips = "Multi-draw strips";
         }
 
+        if (line.startsWith("perf: multi-piece ")) {
+            Matcher counts = MULTI.matcher(line);
+            if (counts.matches()) {
+                long legacy = Long.parseLong(counts.group(1)), actual = Long.parseLong(counts.group(2));
+                if (actual > 0 && legacy >= actual) {
+                    legacyCalls += legacy;
+                    actualCalls += actual;
+                    restartGroups += Long.parseLong(counts.group(3));
+                }
+            }
+            return;
+        }
         if (!line.contains("perf: ")) return;
         // Other threads can interleave messages between the base and detailed lines.
         if (line.contains(" fps (")) {
@@ -567,6 +583,11 @@ final class PerformanceReport {
                 + (latestSync.isEmpty() ? "" : (pacing.isEmpty() ? "\n" : " · ") + latestSync)
                 + audio.summary()
                 + "\nUploads · " + uploads() + (strips.isEmpty() ? "" : "\n" + strips);
+        if (legacyCalls > 0) {
+            text += String.format(Locale.US, "\nMulti-piece draws · %,d issued / %,d estimated without restart"
+                    + "\n%.1f%% fewer calls · %,d restart groups",
+                    actualCalls, legacyCalls, 100.0 * (legacyCalls - actualCalls) / legacyCalls, restartGroups);
+        }
         if (!pairMode.isEmpty()) {
             text += "\nFrame spacing · " + pairMode + " · " + spaced + " adjusted · " + recovered + " recoveries";
             if (validMid + invalidMid > 0)

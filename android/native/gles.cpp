@@ -4,6 +4,7 @@
 #include <EGL/egl.h>
 #include <GLES2/gl2ext.h>
 #include <atomic>
+#include <algorithm>
 #include <cmath>
 #include <chrono>
 #include <stdexcept>
@@ -158,10 +159,12 @@ PFNGLMULTIDRAWARRAYSEXTPROC array_proc() {
         proc = current && has_extension("GL_EXT_multi_draw_arrays")
              ? reinterpret_cast<PFNGLMULTIDRAWARRAYSEXTPROC>(eglGetProcAddress("glMultiDrawArraysEXT"))
              : nullptr;
-        std::fprintf(stderr, "ES strips: %s\n", proc ? "EXT multi-draw" : "individual calls");
+        if (proc) std::fprintf(stderr, "ES strips: EXT multi-draw\n");
     }
     return proc;
 }
+
+#include "restart.inc"
 
 // A GX list draw can contain multiple runs packed consecutively into the
 // vertex ring. Only whole primitives can be joined without making a new
@@ -194,6 +197,45 @@ GLsizei quad_size(const GLsizei* count, const void* const* offsets, GLsizei n, c
 
 void tls_gles_batch(bool enabled) { batch_requested.store(enabled, std::memory_order_relaxed); }
 TlsDrawStats tls_gles_draw_stats() { return draw_stats; }
+void tls_gles_restart(bool enabled) { restart_requested.store(enabled, std::memory_order_relaxed); }
+void tls_gles_restart_stop() {
+    if (!restart) return;
+    auto& r = *restart;
+    if (r.owner == eglGetCurrentContext()) {
+        for (auto sync : r.fence) if (sync) glDeleteSync(sync);
+        if (r.buffer) {
+            if (rings.count(r.buffer)) glUnmapNamedBuffer(r.buffer);
+            glDeleteBuffers(1, &r.buffer);
+        }
+    } else rings.erase(r.buffer);
+    restart.reset();
+}
+bool tls_gles_restart_start(GLuint vao, GLuint restore_ibo) {
+    tls_gles_restart_stop();
+    if (!batch_requested.load(std::memory_order_relaxed) || array_proc()) return false;
+    auto fallback = [] {
+        tls_gles_restart_stop();
+        std::fprintf(stderr, "ES strips: individual calls\n");
+        return false;
+    };
+    if (!restart_requested.load(std::memory_order_relaxed) || !vao ||
+        eglGetCurrentContext() == EGL_NO_CONTEXT || binding(GL_VERTEX_ARRAY_BINDING) != vao ||
+        binding(GL_ELEMENT_ARRAY_BUFFER_BINDING) != restore_ibo) return fallback();
+    restart.reset(new (std::nothrow) RestartBuffer);
+    if (!restart) return fallback();
+    auto& r = *restart;
+    r.owner = eglGetCurrentContext();
+    r.vao = vao;
+    r.restore = restore_ibo;
+    glGenBuffers(1, &r.buffer);
+    if (!r.buffer) return fallback();
+    glNamedBufferStorage(r.buffer, r.bytes, nullptr, write_map);
+    if (glGetError() != GL_NO_ERROR) return fallback();
+    r.indices = static_cast<uint16_t*>(glMapNamedBufferRange(r.buffer, 0, r.bytes, write_map));
+    if (!r.indices || glGetError() != GL_NO_ERROR) return fallback();
+    std::fprintf(stderr, "ES strips: primitive restart (16-bit)\n");
+    return true;
+}
 
 void glViewportIndexedf(GLuint, GLfloat x, GLfloat y, GLfloat width, GLfloat height) {
     // ES has one integer viewport. Round edges together for adjacent views.
@@ -203,8 +245,12 @@ void glViewportIndexedf(GLuint, GLfloat x, GLfloat y, GLfloat width, GLfloat hei
 void glMultiDrawArrays(GLenum mode, const GLint* first, const GLsizei* count, GLsizei n) {
     if (n <= 0) return;
     draw_stats.pieces += n;
+    ++draw_stats.groups;
+    if (mode == GL_TRIANGLE_STRIP) draw_stats.stripPieces += n;
+    if (mode == GL_TRIANGLE_FAN) draw_stats.fanPieces += n;
     if (batch_requested.load(std::memory_order_relaxed)) {
         if (const auto total = list_size(mode, first, count, n)) {
+            ++draw_stats.legacyCalls;
             ++draw_stats.calls;
             glDrawArrays(mode, first[0], total);
             return;
@@ -212,11 +258,21 @@ void glMultiDrawArrays(GLenum mode, const GLint* first, const GLsizei* count, GL
         // Thousands of small skinned strips can occur in one frame. Keep
         // each strip's winding and start vertex, including odd-length runs.
         if (auto multi = array_proc()) {
+            ++draw_stats.legacyCalls;
             ++draw_stats.calls;
             multi(mode, first, count, n);
             return;
         }
+        if (restart && restart_requested.load(std::memory_order_relaxed) &&
+            restart->submit(mode, first, count, n)) {
+            draw_stats.legacyCalls += n;
+            ++draw_stats.calls;
+            return;
+        }
     }
+    ++draw_stats.fallbackGroups;
+    draw_stats.fallbackCalls += n;
+    draw_stats.legacyCalls += n;
     draw_stats.calls += n;
     for (GLsizei i = 0; i < n; ++i) glDrawArrays(mode, first[i], count[i]);
 }
@@ -224,13 +280,18 @@ void glMultiDrawElementsBaseVertex(GLenum mode, const GLsizei* count, GLenum typ
                                    const void* const* offsets, GLsizei n, const GLint* bases) {
     if (n <= 0) return;
     draw_stats.pieces += n;
+    ++draw_stats.groups;
     if (batch_requested.load(std::memory_order_relaxed) && mode == GL_TRIANGLES && type == GL_UNSIGNED_INT) {
         if (const auto total = quad_size(count, offsets, n, bases)) {
+            ++draw_stats.legacyCalls;
             ++draw_stats.calls;
             glDrawElementsBaseVertex(mode, total, type, nullptr, bases[0]);
             return;
         }
     }
+    ++draw_stats.fallbackGroups;
+    draw_stats.fallbackCalls += n;
+    draw_stats.legacyCalls += n;
     draw_stats.calls += n;
     for (GLsizei i = 0; i < n; ++i) glDrawElementsBaseVertex(mode, count[i], type, offsets[i], bases[i]);
 }

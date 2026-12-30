@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sign a checked 0.46 installer using an external keystore on Windows or Linux."""
+"""Sign a checked 0.47 installer using an external keystore on Windows or Linux."""
 import argparse
 import os
 from pathlib import Path

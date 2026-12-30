@@ -19,7 +19,7 @@ import java.util.zip.ZipFile;
 public final class TraceArchiveTest {
     private static final long SESSION = 0x90123456abcdef11L;
     private static File root;
-    private static Path frames, scenes, motion, weapon;
+    private static Path frames, scenes, motion, weapon, draws;
     private static ByteBuffer timing, images;
 
     private static void check(boolean valid) {
@@ -45,6 +45,10 @@ public final class TraceArchiveTest {
     }
 
     private static void verifyZip(boolean include, byte[] motionData) throws Exception {
+        verifyZip(include, motionData, null);
+    }
+
+    private static void verifyZip(boolean include, byte[] motionData, String csv) throws Exception {
         check(TraceArchive.inspect(root).motion == (motionData != null));
         Path output = root.toPath().resolve(include ? "both.zip" : "timing.zip");
         try (java.io.OutputStream out = Files.newOutputStream(output)) {
@@ -55,6 +59,7 @@ public final class TraceArchiveTest {
                 + include + "\n").getBytes(StandardCharsets.UTF_8));
         expected.put("frames.bin", timing.array());
         if (motionData != null) expected.put("motion.bin", motionData);
+        if (csv != null) expected.put("draws.csv", csv.getBytes(StandardCharsets.US_ASCII));
         if (include) expected.put("scenes.bin", images.array());
         try (ZipFile zip = new ZipFile(output.toFile())) {
             check(zip.size() == expected.size());
@@ -63,6 +68,47 @@ public final class TraceArchiveTest {
                 check(entry != null && Arrays.equals(expected.get(key), zip.getInputStream(entry).readAllBytes()));
             }
         }
+    }
+
+    private static void testDraws() throws Exception {
+        ByteBuffer data = ByteBuffer.allocate(64 + 16384 * 64).order(ByteOrder.LITTLE_ENDIAN);
+        data.put("TLSDRW47".getBytes(StandardCharsets.US_ASCII)).putInt(1).putInt(64)
+                .putInt(16384).putInt(0).putLong(SESSION);
+        // The capture has wrapped by one slot. Stale, incomplete, mismatched
+        // and out-of-window records must not accompany valid timing rows.
+        long last = timing.getLong(24);
+        timing.putLong(24, 16385);
+        for (int id : new int[]{2, 3, 4, 5, 16384, 16385, 16390}) {
+            int slot = (id - 1) % 16384;
+            timing.position(128 + 256 * slot);
+            timing.putLong(id).putLong(id / 2).putLong(id == 5 ? 0 : 123);
+            data.position(64 + 64 * slot);
+            data.putLong(id == 3 ? 0 : id).putLong(id == 4 ? 1 : id / 2);
+            for (int value : new int[]{64, 3, 50, 4, 2, 48, 2, -1, 1, 2, 46, 2}) data.putInt(value);
+        }
+        String header = "id,gameFrame,pieces,groups,legacyCalls,actualCalls,restartGroups,restartPieces,"
+                + "restartCalls,restartIndices,fallbackGroups,fallbackCalls,stripPieces,fanPieces\n";
+        String counts = ",64,3,50,4,2,48,2,4294967295,1,2,46,2\n";
+        String csv = header + "2,1" + counts + "16384,8192" + counts + "16385,8192" + counts;
+        Files.write(frames, timing.array());
+        Files.write(draws, data.array());
+        verifyZip(false, null, csv);
+        verifyZip(true, null, csv);
+        for (int[] bad : new int[][]{{0, 0}, {8, 2}, {12, 256}, {16, 1}, {24, 0}}) {
+            int offset = bad[0], saved = data.getInt(offset);
+            Files.write(draws, data.putInt(offset, bad[1]).array());
+            verifyZip(false);
+            data.putInt(offset, saved);
+        }
+        Files.write(draws, Arrays.copyOf(data.array(), data.capacity() - 1));
+        verifyZip(false);
+        Files.write(draws, Arrays.copyOf(data.array(), data.capacity() + 1));
+        verifyZip(false);
+        Files.delete(draws);
+        Files.createSymbolicLink(draws, Files.write(root.toPath().resolve("other-draws.bin"), data.array()));
+        verifyZip(false);
+        Files.delete(draws);
+        Files.write(frames, timing.putLong(24, last).array());
     }
 
     private static byte[] testMotion() throws Exception {
@@ -177,12 +223,14 @@ public final class TraceArchiveTest {
         scenes = directory.resolve("scenes.bin");
         motion = directory.resolve("motion.bin");
         weapon = directory.resolve("weapon.bin");
+        draws = directory.resolve("drawcalls.bin");
         if (args.length > 1) {
             // Python holds an exclusive fcntl lock like the SDL process.
             fails(() -> TraceArchive.inspect(root));
             reject(SESSION, false);
             fails(() -> TraceArchive.clearPrevious(root));
             check(Files.exists(frames) && Files.exists(scenes) && Files.exists(motion) && Files.exists(weapon));
+            check(Files.exists(draws));
             System.out.println("PASS   Refuse live export and deletion");
             return;
         }
@@ -214,6 +262,7 @@ public final class TraceArchiveTest {
         Files.write(frames, timing.putLong(24, 18000).array());
         TraceArchive full = TraceArchive.inspect(root);
         check(full.pictures == 16384 && full.thumbnails);
+        testDraws();
         verifyZip(true);
         verifyZip(false);
         Files.write(motion, data);
@@ -254,13 +303,15 @@ public final class TraceArchiveTest {
         reject(SESSION, false);
         Files.write(motion, data);
         Files.write(weapon, new byte[1]);
+        Files.write(draws, new byte[1]);
         TraceArchive.clearPrevious(root);
         check(Files.exists(other) && !Files.exists(frames) && !Files.exists(scenes) && !Files.exists(motion));
-        check(!Files.exists(weapon));
+        check(!Files.exists(weapon) && !Files.exists(draws));
         Files.write(motion, data);
         Files.write(weapon, new byte[1]);
+        Files.write(draws, new byte[1]);
         TraceArchive.clearPrevious(root);
-        check(!Files.exists(weapon));
+        check(!Files.exists(weapon) && !Files.exists(draws));
         check(Files.exists(other) && !Files.exists(motion)); // Orphaned file after a failed launch.
         Files.createSymbolicLink(frames, Files.write(root.toPath().resolve("elsewhere"), timing.putInt(16,256).array()));
         reject(SESSION, false);
@@ -272,6 +323,7 @@ public final class TraceArchiveTest {
         Files.write(scenes, images.array());
         Files.write(motion, data);
         Files.write(weapon, new byte[1]);
-        System.out.println("PASS   Timings, motion, weapon poses, visual ZIP, bounds, opt-in, session, symlinks, short runs and wraparound");
+        Files.write(draws, new byte[1]);
+        System.out.println("PASS   Timings, draw counts, motion, weapon poses, visual ZIP, bounds, opt-in, session, symlinks, short runs and wraparound");
     }
 }

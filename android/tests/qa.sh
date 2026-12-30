@@ -15,7 +15,7 @@ if [[ ${1:-} == --quick ]]; then
     TLS_TEST_MOTION_ONLY=1 bash android/tests/interpolation.sh
 else
     TLS_RVZ_TEST="$PWD/build/android/host-portable/rvz-test" python3 -m unittest discover -s android/tests
-    for test in render_options presenter interpolation gameplay_trace trace_scenes shader_warmup gles_stream; do
+    for test in render_options presenter interpolation gameplay_trace trace_scenes shader_warmup gles_stream restart; do
         bash "android/tests/$test.sh"
     done
 fi

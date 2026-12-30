@@ -17,7 +17,6 @@ import java.util.zip.ZipOutputStream;
 final class BenchmarkArchive {
     private static final LinkOption NO_LINK = LinkOption.NOFOLLOW_LINKS;
     private static final int SUMMARY = 128 * 1024, TEXT = 64 * 1024;
-    private static final int FRAMES = 128 + 16384 * 256;
 
     private BenchmarkArchive() {}
 
@@ -106,14 +105,7 @@ final class BenchmarkArchive {
                 if (!Files.isDirectory(pass, NO_LINK)) continue;
                 text(zip, pass.resolve("meta.txt"), name + "/metadata.txt", buffer);
                 text(zip, pass.resolve("events.tsv"), name + "/events.tsv", buffer);
-                // Reuse the trace reader's header, size and lock checks.
-                // A failed pass may still have useful events and metadata.
-                try {
-                    TraceArchive.inspect(pass.toFile());
-                } catch (IOException invalid) {
-                    continue;
-                }
-                add(zip, pass.resolve("trace15/frames.bin"), name + "/frames.bin", FRAMES, buffer);
+                TraceArchive.addBenchmarkTimings(pass.toFile(), zip, name + "/", buffer);
             }
         }
     }

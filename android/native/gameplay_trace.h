@@ -1,5 +1,6 @@
 #pragma once
 #include "texture_stats.h"
+#include "draw_trace.h"
 #include "trace_activity.h"
 #include <algorithm>
 #include <array>
@@ -24,6 +25,7 @@ struct TlsTraceWork {
     uint64_t shader_us = 0, mid_us = 0, render_us = 0;
     uint32_t gpu_flags = 0;
     bool cut = false;
+    TlsDrawStats draws{};
 };
 
 namespace tls_trace {
@@ -31,6 +33,7 @@ using Clock = std::chrono::steady_clock;
 using Time = Clock::time_point;
 using Ns = std::chrono::nanoseconds;
 constexpr uint32_t capacity = 16384;
+static_assert(capacity == DrawTrace::slots);
 enum Flag : uint32_t {
     Middle = 1, Evicted = 2, Swapped = 4, Scheduled = 8, Invalid = 16,
     Sample = 32, Adaptive = 64, Failed = 128, Mark = 256,
@@ -105,6 +108,7 @@ inline uint64_t stamp_ns(int64_t monotonic) {
 }
 inline void finish() {
     activity_start(false);
+    draw_trace.finish();
     if (ring) munmap(ring, bytes);
     ring = nullptr;
     if (fd >= 0) ::close(fd);
@@ -203,6 +207,7 @@ inline Ticket enqueue(const TlsTraceWork& work, Time now, unsigned depth, int w,
     p.loose = delta(9); p.ghosts = delta(10); p.leap = delta(11); p.far = delta(12); p.added = delta(13);
     p.mid_us = bounded(work.mid_us); p.queue_us = delta(14); p.idle_us = delta(15);
     p.render_us = bounded(work.render_us);
+    draw_trace.record(ticket.id, p.game, previous.draws, work.draws);
     previous = work;
     std::lock_guard guard(writer);
     if (ticket.mark && !clip_limit && rolling()) clip_limit = clip_last_picture(ticket.id);
