@@ -40,17 +40,18 @@ public final class PauseNavigationTest {
         n.show(Page.CONTROLS, 200);
         check(n.back() == Action.BACK && n.current() == Action.MODE);
         n.touchEnabled(false);
-        n.step(DOWN, 240);
-        check(n.current() == Action.SWAP_XY);
-        n.step(DOWN, 320);
-        check(n.current() == Action.BACK);
-        n.step(UP, 400);
-        check(n.current() == Action.SWAP_XY);
-        n.step(UP, 480);
-        check(n.current() == Action.MODE);
+        long time = 240;
+        for (Action row : new Action[]{Action.SWAP_AB, Action.SWAP_XY, Action.BACK}) {
+            n.step(DOWN, time += 80);
+            check(n.current() == row);
+        }
+        for (Action row : new Action[]{Action.SWAP_XY, Action.SWAP_AB, Action.MODE}) {
+            n.step(UP, time += 80);
+            check(n.current() == row);
+        }
         n.touchEnabled(true);
-        for (Action row : new Action[]{Action.SIZE, Action.OPACITY, Action.HAPTICS, Action.SWAP_XY, Action.BACK}) {
-            n.step(DOWN, 300 + row.ordinal() * 100);
+        for (Action row : new Action[]{Action.SIZE, Action.OPACITY, Action.HAPTICS, Action.SWAP_AB, Action.SWAP_XY, Action.BACK}) {
+            n.step(DOWN, time += 80);
             check(n.current() == row);
         }
         n.step(DOWN, 1500);

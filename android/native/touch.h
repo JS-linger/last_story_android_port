@@ -2,7 +2,7 @@
 #include "video.h"
 
 // Only remap the physical pad, before adding any touch input.
-void tls_set_swap_xy(bool enabled);
+void tls_set_controller_swaps(bool ab, bool xy);
 uint32_t tls_controller_buttons(uint32_t buttons);
 
 // The UI publishes a complete Classic Controller state, with positive Y up.

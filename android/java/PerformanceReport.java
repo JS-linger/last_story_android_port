@@ -89,6 +89,26 @@ final class PerformanceReport {
     private long validMid, invalidMid, invalidRun, spaced, recovered;
     private boolean direct, mapped, staged, noCoherent, requested, disabled;
     private String cpu = "CPU mode unavailable", graphics = "", strips = "", rejected = "";
+    private final TextureStatus textures = new TextureStatus();
+
+    // A pack can import successfully without containing a match for the scene played.
+    private static final class TextureStatus {
+        private boolean opened, drawn, failed;
+
+        void accept(String line) {
+            if (!line.startsWith("hd textures: ")) return;
+            opened = true;
+            if (line.equals("hd textures: first replacement drawn")) drawn = true;
+            if (line.startsWith("hd textures: upload failed") ||
+                    line.endsWith("is not a DDS picture the port can read")) failed = true;
+        }
+
+        String summary() {
+            if (!opened) return "";
+            return "\nHD textures · " + (drawn ? "In use" : "No replacements drawn")
+                    + (failed ? " · Some textures failed to load" : "");
+        }
+    }
     private String shaderSetup = "", shaderWorker = "", pacing = "", motion = "", poses = "", scenery = "", placement = "";
     private final AudioStatus audio = new AudioStatus();
 
@@ -147,11 +167,13 @@ final class PerformanceReport {
         StringBuilder header = new StringBuilder();
         if (file.length() > limit) {
             AudioStatus audio = new AudioStatus();
+            TextureStatus textures = new TextureStatus();
             String latest = "", promotions = "";
             try (BufferedReader in = new BufferedReader(new InputStreamReader(
                     new FileInputStream(file), StandardCharsets.UTF_8), 65536)) {
                 for (String line; (line = in.readLine()) != null; ) {
                     audio.accept(line);
+                    textures.accept(line);
                     if (line.startsWith("pacing: ") && PACING.matcher(line).matches()) latest = line;
                     else if (line.startsWith("shaders: background totals ") && PROMOTED.matcher(line).matches()) promotions = line;
                     else if (header.length() + line.length() < 1400 && (line.startsWith("Android 0.")
@@ -161,6 +183,7 @@ final class PerformanceReport {
                 }
             }
             audio.appendHeader(header);
+            if (textures.opened) header.append(textures.summary()).append('\n');
             if (!promotions.isEmpty()) header.append(promotions).append('\n');
             if (!latest.isEmpty()) header.append(latest).append('\n');
             header.append("[Last 24 KiB]\n");
@@ -178,13 +201,14 @@ final class PerformanceReport {
 
     private void accept(String line) {
         audio.accept(line);
+        textures.accept(line);
         if (line.startsWith("Android ")) {
             Matcher header = HEADER.matcher(line);
             if (header.find()) {
                 cpu = "TLS " + header.group(1) + " · " + header.group(2);
                 sampled = "0.14".equals(header.group(1)) || "0.15".equals(header.group(1))
                         || "0.16".equals(header.group(1)) || "0.17".equals(header.group(1)) || "0.18".equals(header.group(1)) || "0.19".equals(header.group(1)) || "0.20".equals(header.group(1)) || "0.21".equals(header.group(1)) || "0.22".equals(header.group(1)) || "0.23".equals(header.group(1)) || "0.27".equals(header.group(1)) || "0.28".equals(header.group(1)) || "0.29".equals(header.group(1)) || "0.30".equals(header.group(1)) || "0.31".equals(header.group(1)) || "0.32".equals(header.group(1)) || "0.33".equals(header.group(1)) || "0.34".equals(header.group(1)) || "0.35".equals(header.group(1)) || "0.36".equals(header.group(1)) || "0.37".equals(header.group(1)) || "0.38".equals(header.group(1)) || "0.39".equals(header.group(1)) || "0.40".equals(header.group(1)) || "0.41".equals(header.group(1)) || "0.42".equals(header.group(1)) || "0.43".equals(header.group(1)) || "0.44".equals(header.group(1))
-                        || "0.45".equals(header.group(1));
+                        || "0.45".equals(header.group(1)) || "0.46".equals(header.group(1));
                 requested = "requested".equals(header.group(3));
                 disabled = "off".equals(header.group(3));
                 if (line.contains("batching off")) strips = "Batching disabled";
@@ -532,6 +556,7 @@ final class PerformanceReport {
 
     private String summary() {
         String text = cpu + (graphics.isEmpty() ? "" : "\nGraphics · " + graphics)
+                + textures.summary()
                 + (shaderSetup.isEmpty() ? "" : "\nShaders · " + shaderSetup)
                 + (shaderWorker.isEmpty() ? "" : "\n" + shaderWorker)
                 + (motion.isEmpty() ? "" : "\n" + motion)

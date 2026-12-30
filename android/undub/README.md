@@ -1,14 +1,14 @@
 # Japanese voices on Android · Experimental
 
-Version 0.45 adds optional Japanese voices with English subtitles. You supply the game and the UNDUB v1.2 patch. English is the default. Switching languages keeps your regular saves.
+Japanese voices with English subtitles are available from 0.45 onwards. You supply the game and the UNDUB v1.2 patch. English is the default. Switching languages keeps your regular saves.
 
 Thanks to the creators of *The Last Story UNDUB v1.2* for the original Wii patch. **Vibe Slop Studios** and contributors added the [SETUP installer](https://github.com/thebradshaw/laststory-native/blob/6d0d6e52b1106e3023b72117ee125711361c5a50/setup/work.cpp#L301-L359) and [file overlay](https://github.com/thebradshaw/laststory-native/blob/6d0d6e52b1106e3023b72117ee125711361c5a50/docs/60fps.md#build-55-the-undub-patch-and-the-battle-start-label) to the PC port. **JS-linger** adapted that work for Android so you can install the patch directly on your device.
 
-**Updating from 0.44?** [Update in place](../device/README.md#installation) and keep your app data. The launcher can reuse a valid ARM64 cache.
+**Updating from 0.44 or 0.45?** [Update in place](../device/README.md#installation) and keep your app data. The launcher can reuse a valid ARM64 cache.
 
 ## Install the patch
 
-1. Open 0.45 and wait for **Play**. On a fresh installation, import your unmodified US game first.
+1. Open the launcher and wait for **Play**. On a fresh installation, import your unmodified US game first.
 2. Allow about **2.5 GB of additional internal storage** for the installed patch, plus room for your source folder. For a replacement, keep enough space for both copies until it finishes.
 3. Open **Settings → Japanese voices · Experimental → Choose folder**. Select one of the folders below using the Android file picker.
 4. Keep the launcher open until it says the voices are enabled. Choose **Play**.

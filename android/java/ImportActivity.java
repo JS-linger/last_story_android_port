@@ -38,11 +38,12 @@ import java.util.Arrays;
 
 /** The launcher stays alive when the separate SDL process exits. */
 public final class ImportActivity extends Activity {
-    static final String VERSION = "0.45";
+    static final String VERSION = "0.46";
     private static final String VOICE_OPTION = "Japanese voices  ·  Experimental";
+    private static final String HD_OPTION = "HD textures  ·  Experimental";
     private static final int PICK_FOLDER = 61, PICK_RVZ = 62, EXPORT_BUILD = 63,
             EXPORT_TIMINGS = 64, EXPORT_SCENES = 65, BACKUP_SAVES = 66, RESTORE_SAVES = 67,
-            PLAY_SESSION = 68, EXPORT_NOTICES = 69, PICK_UNDUB = 70;
+            PLAY_SESSION = 68, EXPORT_NOTICES = 69, PICK_UNDUB = 70, PICK_TEXTURES = 71;
     private static final int INK = 0xff0c1822, PAPER = 0xfffff4d9, SOFT = 0xffaac2cd;
     private static final int MINT = 0xff97ebe0, GOLD = 0xffe6c682;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -60,7 +61,7 @@ public final class ImportActivity extends Activity {
     private TextView edition, stage, description, note;
     private ProgressBar progress;
     private Button play, settings, saves, benchmark, rvz, folder, retry, copyLog, controls, graphics,
-            audio, voices, files, advanced, performance, lastPerformance;
+            audio, voices, textures, files, advanced, performance, lastPerformance;
     private int touchMode;
     private long traceSession;
     private boolean picking, active, launching, readingReport;
@@ -170,6 +171,7 @@ public final class ImportActivity extends Activity {
             settings.setVisibility(s.busy ? View.GONE : View.VISIBLE);
             saves.setVisibility(s.ready ? View.VISIBLE : View.GONE);
             voices.setVisibility(s.ready ? View.VISIBLE : View.GONE);
+            textures.setVisibility(s.ready ? View.VISIBLE : View.GONE);
             files.setVisibility(s.ready || (BuildVariant.DEVICE && retrying) ? View.VISIBLE : View.GONE);
             files.setText(retrying ? "Recompile on device" : "Game files");
             benchmark.setVisibility(BuildVariant.STATIC && s.ready ? View.VISIBLE : View.GONE);
@@ -200,6 +202,8 @@ public final class ImportActivity extends Activity {
             boolean japanese = task.useUndub();
             voices.setText(!task.hasUndub() ? VOICE_OPTION : japanese
                     ? "Japanese voices  ·  On" : "Japanese voices  ·  Off");
+            textures.setText(!task.hasTextures() ? HD_OPTION : task.useTextures()
+                    ? "HD textures  ·  On" : "HD textures  ·  Off");
             String summary = GraphicsOptions.SCALE[g.scale] + (g.smooth ? "  ·  Smooth 60" : "  ·  Original 30")
                     + "  ·  Touch " + ControlsActivity.MODES[touchMode] + (japanese ? "  ·  Japanese voices" : "");
             if (s.message == null) description.setText(summary);
@@ -464,6 +468,8 @@ public final class ImportActivity extends Activity {
                 if (opacity >= 25 && opacity <= 100) edit.putInt(TouchOverlay.OPACITY, opacity);
                 if (data.hasExtra(TouchOverlay.HAPTICS))
                     edit.putBoolean(TouchOverlay.HAPTICS, data.getBooleanExtra(TouchOverlay.HAPTICS, true));
+                if (data.hasExtra(TouchOverlay.SWAP_AB))
+                    edit.putBoolean(TouchOverlay.SWAP_AB, data.getBooleanExtra(TouchOverlay.SWAP_AB, false));
                 if (data.hasExtra(TouchOverlay.SWAP_XY))
                     edit.putBoolean(TouchOverlay.SWAP_XY, data.getBooleanExtra(TouchOverlay.SWAP_XY, false));
                 edit.apply();
@@ -489,13 +495,14 @@ public final class ImportActivity extends Activity {
             return;
         }
         boolean trace = request == EXPORT_TIMINGS || request == EXPORT_SCENES;
-        if (request != PICK_FOLDER && request != PICK_RVZ && request != PICK_UNDUB
+        if (request != PICK_FOLDER && request != PICK_RVZ && request != PICK_UNDUB && request != PICK_TEXTURES
                 && request != EXPORT_BUILD && !trace) return;
         picking = false;
         if (result == RESULT_OK && data != null && data.getData() != null) {
             if (trace) task.exportTrace(data.getData(), VERSION, traceSession, request == EXPORT_SCENES);
             else if (request == EXPORT_BUILD) task.exportInputs(data.getData());
             else if (request == PICK_UNDUB) task.importUndub(data.getData());
+            else if (request == PICK_TEXTURES) task.importTextures(data.getData());
             else task.start(data.getData(), request == PICK_RVZ);
             refresh();
         }
@@ -538,6 +545,7 @@ public final class ImportActivity extends Activity {
             boolean regularPlay = !probe && native60 == null && capture == 0;
             Intent game = new Intent(this, MainActivity.class).putExtra("probe", probe)
                     .putExtra(MainActivity.UNDUB, regularPlay && task.useUndub())
+                    .putExtra(MainActivity.HD_TEXTURES, regularPlay && task.useTextures())
                     .putExtra("performance", native60 == null ? perf : perf | 4)
                     .putExtra(MainActivity.AUDIO_MODE, savedAudioMode(this))
                     .putExtra("graphics", graphicsBits);
@@ -593,6 +601,39 @@ public final class ImportActivity extends Activity {
                     if (mode >= 0 && mode < choices.length)
                         getSharedPreferences("runtime", MODE_PRIVATE).edit().putInt(MainActivity.AUDIO_MODE, mode).apply();
                 }));
+    }
+
+    private void textureSettings() {
+        GameImport.Status status = task.status();
+        if (picking || launching || readingReport || status.busy || !status.ready) return;
+        if (!task.hasTextures()) {
+            chooseTextures(false);
+            return;
+        }
+        boolean hd = task.useTextures();
+        menu("HD textures\n" + task.textureSummary(), new String[]{hd ? "Use original textures" : "Enable HD textures",
+                        "Replace pack…", "Remove pack…"},
+                new Runnable[]{() -> { task.setTextures(!hd); refresh(); },
+                        () -> chooseTextures(true), this::removeTextures});
+    }
+
+    private void chooseTextures(boolean replace) {
+        showAlert(new AlertDialog.Builder(this)
+                .setTitle(replace ? "Replace HD textures?" : "Add HD textures?")
+                .setMessage("Choose an extracted Dolphin texture pack for The Last Story. "
+                        + "The app looks in subfolders for tex1_*.dds files up to 4096 × 4096. PNG files are skipped.\n\n"
+                        + "Allow space for a private copy of the pack. Large packs can take a while to import. "
+                        + (replace ? "Your current pack stays in place until import succeeds. " : "")
+                        + "HD textures turn on for regular Play. You can switch back here.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Choose folder", (dialog, which) -> openPicker(PICK_TEXTURES)));
+    }
+
+    private void removeTextures() {
+        showAlert(new AlertDialog.Builder(this).setTitle("Remove HD textures?")
+                .setMessage("This removes the app’s copy of the pack. Your original files, game and saves stay in place.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove", (dialog, which) -> { task.removeTextures(); refresh(); }));
     }
 
     private void voiceSettings() {
@@ -990,6 +1031,7 @@ public final class ImportActivity extends Activity {
         graphics = button(options, "Graphics", false, this::graphicsSettings);
         if (BuildVariant.DEVICE) audio = button(options, "Audio", false, this::audioSettings);
         voices = button(options, VOICE_OPTION, false, this::voiceSettings);
+        textures = button(options, HD_OPTION, false, this::textureSettings);
         controls = button(options, "Controls", false, () -> {
             if (!task.status().busy) startActivity(new Intent(this, ControlsActivity.class));
         });

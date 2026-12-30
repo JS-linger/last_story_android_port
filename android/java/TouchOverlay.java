@@ -19,7 +19,8 @@ import android.view.WindowInsets;
 final class TouchOverlay extends View implements InputManager.InputDeviceListener {
     static final int AUTO = 0, ON = 1, OFF = 2;
     static final String PREFS = "touch", MODE = "touchMode", SIZE = "touchSize",
-            OPACITY = "touchOpacity", HAPTICS = "touchFeedback", SWAP_XY = "controllerSwapXY";
+            OPACITY = "touchOpacity", HAPTICS = "touchFeedback",
+            SWAP_AB = "controllerSwapAB", SWAP_XY = "controllerSwapXY";
 
     // SDL runs in :game. Pass a snapshot instead of sharing cached preferences between processes.
     static Intent configure(Context context, Intent launch) {
@@ -28,6 +29,7 @@ final class TouchOverlay extends View implements InputManager.InputDeviceListene
                 .putExtra(SIZE, prefs.getInt(SIZE, 100))
                 .putExtra(OPACITY, prefs.getInt(OPACITY, 60))
                 .putExtra(HAPTICS, prefs.getBoolean(HAPTICS, true))
+                .putExtra(SWAP_AB, prefs.getBoolean(SWAP_AB, false))
                 .putExtra(SWAP_XY, prefs.getBoolean(SWAP_XY, false));
     }
 

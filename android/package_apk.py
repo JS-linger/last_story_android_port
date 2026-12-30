@@ -40,12 +40,13 @@ def release_signing():
 
 def notices(sdl):
     files = [HERE.parent / "LICENSE", *sorted((HERE.parent / "licenses").glob("*-MIT.txt")),
-             sdl / "LICENSE.txt"]
+             HERE / "native/bcdec/LICENSE", sdl / "LICENSE.txt"]
     return "\n\n".join(["The Last Story Native for Android · Unofficial port",
             "Based on https://github.com/thebradshaw/laststory-native",
             "Use the matching source archive supplied with this build.",
             "See rvz-licenses.txt for RVZ dependencies."] +
-            [(("SDL 3.2.24 (zlib licence)" if p == files[-1] else p.name) + "\n"
+            [(("SDL 3.2.24 (zlib licence)" if p == files[-1] else
+               "bcdec (MIT) by Sergii Kudlai" if p == files[-2] else p.name) + "\n"
               + p.read_text(encoding="utf-8")) for p in files]).encode("utf-8")
 
 

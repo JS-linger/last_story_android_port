@@ -1,6 +1,6 @@
 # ARM64 tools for on-device compilation
 
-The 0.45 installer builds from this checkout, the Android SDK and NDK, and pinned upstream dependencies. It needs neither an older APK nor a game image. The app later compiles the player's own game on the device. No network connection is needed on the device.
+The 0.46 installer builds from this checkout, the Android SDK and NDK, and pinned upstream dependencies. It needs neither an older APK nor a game image. The app later compiles the player's own game on the device. No network connection is needed on the device.
 
 ## Build inputs
 

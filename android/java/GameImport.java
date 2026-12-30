@@ -71,6 +71,7 @@ final class GameImport {
     private static final long WORK_SPACE = BuildVariant.DEVICE ? WiiKitCompiler.RESERVE : 32L << 20;
     private final File filesDir, game, staging, previous, apk, bin;
     private final UndubFiles undub;
+    private final TexturePack textures;
     private final byte[] buffer = new byte[512 * 1024];
     private volatile boolean cancelled;
     private volatile Status status;
@@ -83,6 +84,7 @@ final class GameImport {
         bin = new File(app.getApplicationInfo().nativeLibraryDir);
         game = new File(filesDir, "game");
         undub = new UndubFiles(filesDir);
+        textures = new TexturePack(filesDir);
         File work = new File(app.getFilesDir(), "game-import");
         staging = new File(work, "next");
         previous = new File(work, "previous");
@@ -119,6 +121,9 @@ final class GameImport {
             boolean voiceRecoveryFailed = false;
             try { undub.recover(); }
             catch (IOException ignored) { voiceRecoveryFailed = true; }
+            boolean textureRecoveryFailed = false;
+            try { textures.recover(); }
+            catch (IOException ignored) { textureRecoveryFailed = true; }
             try {
                 recover();
                 if (game.exists()) {
@@ -141,6 +146,7 @@ final class GameImport {
                     }
                     ready = true;
                     if (voiceRecoveryFailed) message = "Could not recover Japanese voices. Check storage and retry.";
+                    if (textureRecoveryFailed) message = "Could not recover HD textures. Check storage and retry.";
                 }
             } catch (Exception e) {
                 message = problem(e);
@@ -311,29 +317,58 @@ final class GameImport {
         });
     }
 
-    synchronized void importUndub(Uri tree) {
+    boolean hasTextures() { return textures.installed(); }
+    boolean useTextures() { return textures.enabled(); }
+    String textureSummary() { return textures.summary(); }
+
+    void setTextures(boolean enabled) {
+        transfer("Changing textures…", "Could not change textures. Check storage and retry.", () -> {
+            textures.setEnabled(enabled);
+            return (enabled ? "HD" : "Original") + " textures selected for regular Play.";
+        });
+    }
+
+    void removeTextures() {
+        transfer("Removing HD textures…", "Could not remove HD textures. Check storage and retry.", () -> {
+            try (SaveArchive lock = new SaveArchive(filesDir)) { textures.remove(); }
+            return "HD texture pack removed. Regular Play will use the original textures.";
+        });
+    }
+
+    void importUndub(Uri tree) { importAddon(tree, false); }
+    void importTextures(Uri tree) { importAddon(tree, true); }
+
+    private synchronized void importAddon(Uri tree, boolean hd) {
         if (status.busy && !status.checkingInstall()) return;
         cancelled = false;
-        progress("Checking Japanese voice files…", -1);
+        progress(hd ? "Checking HD textures…" : "Checking Japanese voice files…", -1);
         worker.execute(() -> {
             String message;
             try (SaveArchive lock = new SaveArchive(filesDir)) {
-                if (!ready) throw new IOException("Import your US game before adding Japanese voices.");
+                if (!ready) throw new IOException("Import your US game first.");
                 if (tree == null || !ContentResolver.SCHEME_CONTENT.equals(tree.getScheme())
                         || !DocumentsContract.isTreeUri(tree))
-                    throw new IOException("Select an extracted UNDUB folder.");
-                undub.install(new VoiceTree(tree), DocumentsContract.getTreeDocumentId(tree),
-                        new UndubFiles.Progress() {
-                            @Override public void update(String text, int percent) { progress(text, percent); }
-                            @Override public void check() throws IOException { checkCancelled(); }
-                        });
-                message = "Japanese voices installed and enabled for regular Play.";
+                    throw new IOException(hd ? "Select an extracted texture folder." : "Select an extracted UNDUB folder.");
+                PackTree files = new PackTree(tree, hd ? TexturePack.MAX_ENTRIES : UndubFiles.MAX_ENTRIES);
+                String root = DocumentsContract.getTreeDocumentId(tree);
+                UndubFiles.Progress updates = new UndubFiles.Progress() {
+                    @Override public void update(String text, int percent) { progress(text, percent); }
+                    @Override public void check() throws IOException { checkCancelled(); }
+                };
+                if (hd) {
+                    textures.install(files, root, updates);
+                    message = "HD textures enabled for regular Play. " + textures.summary();
+                } else {
+                    undub.install(files, root, updates);
+                    message = "Japanese voices installed and enabled for regular Play.";
+                }
             } catch (LinkageError error) {
-                message = "Could not start the patch reader. Try a prepared PC undub folder.";
+                message = hd ? "Could not start the texture reader."
+                        : "Could not start the patch reader. Try a prepared PC undub folder.";
             } catch (IOException e) {
                 message = problem(e);
             } catch (RuntimeException e) {
-                message = "Cannot read the selected voice folder. Choose a local folder and retry.";
+                message = "Cannot read the selected folder. Choose a local folder and retry.";
             }
             finish(message);
         });
@@ -341,19 +376,20 @@ final class GameImport {
 
     // Only read through the picker's temporary grant. The game process
     // never needs the URI or access to shared storage.
-    private final class VoiceTree implements UndubFiles.Tree {
+    private final class PackTree implements UndubFiles.Tree {
         private final Uri tree;
-        VoiceTree(Uri tree) { this.tree = tree; }
+        private final int limit;
+        PackTree(Uri tree, int limit) { this.tree = tree; this.limit = limit; }
 
         @Override public List<UndubFiles.Entry> list(String id) throws IOException {
             List<UndubFiles.Entry> entries = new ArrayList<>();
             Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
             try (Cursor cursor = resolver.query(children, COLUMNS, null, null, null)) {
-                if (cursor == null) throw new IOException("Cannot list the selected voice folder.");
+                if (cursor == null) throw new IOException("Cannot list the selected folder.");
                 while (cursor.moveToNext()) {
                     checkCancelled();
-                    if (entries.size() >= UndubFiles.MAX_ENTRIES)
-                        throw new IOException("Too many files in the selected voice folder.");
+                    if (entries.size() >= limit)
+                        throw new IOException("Too many files in the selected folder.");
                     entries.add(new UndubFiles.Entry(cursor.getString(0), cursor.getString(1),
                             Document.MIME_TYPE_DIR.equals(cursor.getString(2)),
                             cursor.isNull(3) ? -1 : cursor.getLong(3)));

@@ -2,11 +2,11 @@
 
 Use **Manage saves** on the launcher home screen to back up your progress or move it to another device. This option appears once the game is installed.
 
-**Updating from 0.44 to 0.45?** [Install the update in place](device/README.md#installation). The app reads the same saves automatically. No export, restore or conversion is required. Switching between English and Japanese voices also keeps your regular saves.
+**Updating from 0.44 or 0.45 to 0.46?** [Install the update in place](device/README.md#installation). The app reads the same saves automatically. No export, restore or conversion is required. Switching voices or texture packs also keeps your regular saves.
 
 **Before uninstalling or clearing app data**, export any saves you want to keep. Both actions delete the app’s local saves.
 
-**Moving to another device?** Import and compile the game on the new device, then restore your saves. Import the Japanese voice patch separately if you use it. Keep the game on your original device until you’ve checked your progress.
+**Moving to another device?** Import and compile the game on the new device, then restore your saves. Import any Japanese voice patch or HD texture pack separately. Keep the game on your original device until you’ve checked your progress.
 
 ## Back up
 

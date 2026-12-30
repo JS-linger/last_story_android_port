@@ -1,15 +1,15 @@
-# The Last Story Native · Android 0.45
+# The Last Story Native · Android 0.46
 
-The [0.45 on-device edition](device/README.md) compiles the supported US Wii release locally. Start with that guide for phones and handhelds. This file also preserves development notes for internal test builds, the separate hybrid variant and private static builds. See [building and signing](../SIGNING.md) for the current public installer.
+The [0.46 on-device edition](device/README.md) compiles the supported US Wii release locally. Start with that guide for phones and handhelds. This file also preserves development notes for internal test builds, the separate hybrid variant and private static builds. See [building and signing](../SIGNING.md) for the current public installer.
 
 ## Install on a Galaxy S25 Ultra or Odin 3
 
-**Updating from 0.44** — Save in the game, exit to the launcher and [install the signed 0.45 APK over the existing app](device/README.md#installation). Open the launcher and wait for **Play**. Your saves and settings carry over. A valid ARM64 cache avoids a full compile.
+**Updating from 0.44 or 0.45** — Save in the game, exit to the launcher and [install the signed 0.46 APK over the existing app](device/README.md#installation). Open the launcher and wait for **Play**. Your saves and settings carry over. The launcher can relink a valid ARM64 cache without a full compile.
 
 **First installation**
 
-1. Install the signed **The Last Story Native 0.45** APK.
-2. Open **Settings → Touch controls**. Try the buttons and drag both sticks, adjust size, opacity and haptics, then choose **Done**. The settings carry over to the next launch. **Settings → Advanced → Run diagnostics** separately tests the interpreter, graphics, audio and physical gamepad.
+1. Install the signed **The Last Story Native 0.46** APK.
+2. Open **Settings → Controls**. Try the buttons and drag both sticks, adjust size, opacity and haptics, then choose **Done**. The settings carry over to the next launch. **Settings → Advanced → Run diagnostics** separately tests the interpreter, graphics, audio and physical gamepad.
 3. Leave roughly 6 GB free in internal storage in addition to your original RVZ. Tap **Choose RVZ** and select your own unmodified US Wii release (`SLSEXJ`) in Android’s file picker. A local file on the device or a microSD card works if the provider allows random access. Copy cloud files to local storage first. No PC conversion or compilation is required.
 4. Keep the launcher open during the one-time extraction and compilation. It checks the disc ID and executable revision, extracts into a private staging directory, verifies the file list and enables **Play**. Subsequent launches use the installed copy. You can cancel an import without deleting a previous install. Replacing an existing import needs room for the new copy in addition to the current one.
 5. If launch fails, reopen the app and use **Settings → Advanced → Copy last log**. Share the relevant diagnostic text only. Save a copy of the log before trying another launch.
@@ -17,6 +17,18 @@ The [0.45 on-device edition](device/README.md) compiles the supported US Wii rel
 **Choose folder** remains available for an existing extraction containing `sys/`, `files/`, `ticket.bin` and `tmd.bin`. If the folder lacks metadata, import the RVZ instead. Raw ISO, WBFS, WIA and ZIP files are unsupported.
 
 The portable app requests read access to the selected file or folder through the system picker. It runs offline and leaves the original unchanged. The app stores the extracted game, `nand/` saves, controls and logs in private storage for the selected app ID. The SDL activity runs in a separate process so the importer can reopen after a failed launch. Uninstalling the portable app deletes its copy and saves. Use **Manage saves** to [back up and restore regular saves](SAVES.md) before uninstalling. Keep your original RVZ.
+
+## HD texture packs
+
+**Experimental in 0.46.** Extract your Dolphin pack first. Once **Play** is available, select **Settings → HD textures → Choose folder**. Choose one pack folder. Subfolders are included. Keep the launcher open while it checks and copies the files. Large packs can require several gigabytes of free internal storage in addition to the original folder.
+
+- Use Dolphin `tex1_*.dds` names. Supported files include DXT1, DXT3, DXT5, BC7 and 32-bit RGBA or BGRA. Each file can be up to 4096 × 4096 and 96 MiB. The importer skips unsupported files and duplicates. A PNG-only folder will fail to import.
+- Regular **Play** uses the installed pack. Diagnostics, benchmarks, trace captures and Test Native 60 use the original textures. After playing, return to **Settings → Advanced → Last performance**. **HD textures · In use** means the renderer selected a replacement. **No replacements drawn** can mean the pack has no match for the scenes you played.
+- **Use original textures** switches the pack off without deleting it. **Replace pack** keeps the current copy until the next import succeeds, so allow space for both. **Remove pack** deletes only the private copy. None of these actions changes saves or recompiles the game.
+
+The PC loader matches textures and palettes. Android decodes requested DDS images on a background thread using [bcdec](https://github.com/iOrange/bcdec/tree/80859ed3b7afb1c527a2a99d70c61457bea72d0c) by Sergii Kudlai. It preserves embedded and separate mipmaps and generates missing levels. The renderer uploads up to 4 MiB per command buffer and budgets 256 MiB for resident HD pixel data. This excludes driver overhead, the decode queue and the rest of the game. Original art stays visible until a complete replacement is ready.
+
+For synthetic checks, run `bash android/tests/source.sh`. After staging WiiKit, run `sh android/tests/hd_textures.sh` for the loader and `sh android/tests/hd_upload.sh` on a host with Mesa EGL and GLES development files for pixel readback, eviction and upload failure tests.
 
 ## Audio output
 
@@ -104,17 +116,17 @@ The benchmark also reports the largest texture burst of at least 4 MiB before th
 To inspect the suite locally with Python 3, choose a new output folder. These commands use the Standard fast-forward pass as an example.
 
 ```sh
-python3 android/tools/benchmark_trace.py --input TLS-Benchmark-0.45.zip --out suite45
-python3 android/tools/gameplay_trace.py --input suite45/pass1/frames.bin --out suite45/standard-fast
+python3 android/tools/benchmark_trace.py --input TLS-Benchmark-0.46.zip --out suite46
+python3 android/tools/gameplay_trace.py --input suite46/pass1/frames.bin --out suite46/standard-fast
 ```
 
-Each profile uses an even pass number for normal speed and the next odd number for fast-forward. Standard uses 0 and 1, Baseline 2 and 3, and Light effects 4 and 5. The splitter writes a machine-readable index and copies complete timing rings into `suite45/qa` for offline pacing tests. The pass directories also contain incomplete diagnostics when available. The events file uses nanoseconds since the start of the timing ring. The state markers capture changes in menu, actor, mask, event and speed flags for diagnosing an interrupted route. A replay can compare scheduling policies against captured arrivals. Actual phone display timing still comes from the physical run.
+Each profile uses an even pass number for normal speed and the next odd number for fast-forward. Standard uses 0 and 1, Baseline 2 and 3, and Light effects 4 and 5. The splitter writes a machine-readable index and copies complete timing rings into `suite46/qa` for offline pacing tests. The pass directories also contain incomplete diagnostics when available. The events file uses nanoseconds since the start of the timing ring. The state markers capture changes in menu, actor, mask, event and speed flags for diagnosing an interrupted route. A replay can compare scheduling policies against captured arrivals. Actual phone display timing still comes from the physical run.
 
 To compare presentation requests for a benchmark export with timing data, build the replay tool against EGL and use another empty destination.
 
 ```sh
 c++ -std=c++20 -O2 -Iandroid/native android/tools/replay_trace.cpp -lEGL -o /tmp/tls-replay
-python3 android/tools/benchmark_trace.py --input TLS-Benchmark-0.45.zip --out suite45-compare --compare-targets /tmp/tls-replay
+python3 android/tools/benchmark_trace.py --input TLS-Benchmark-0.46.zip --out suite46-compare --compare-targets /tmp/tls-replay
 ```
 
 The replay first verifies recorded decisions. It writes per-picture targets to each pass directory and phase counts to `targets.json`. Compare the number of requests less than 12 ms ahead of the captured swap. Workloads keep their observed arrival times and service costs, so these counts measure a scheduling change only.
@@ -232,12 +244,12 @@ The ZIP contains **frames.bin**, **metadata.txt** and optionally **scenes.bin**.
 These steps run on the development host. Choose a new output directory for each export.
 
 ```sh
-python3 android/tools/gameplay_trace.py --input /path/to/TLS-Trace-0.45.zip --out run45
+python3 android/tools/gameplay_trace.py --input /path/to/TLS-Trace-0.46.zip --out run46
 c++ -std=c++20 -O2 -Iandroid/native android/tools/replay_trace.cpp -lEGL -o /tmp/tls-replay
-/tmp/tls-replay run45/frames.bin
+/tmp/tls-replay run46/frames.bin
 ```
 
-Open **run45/index.html** locally to step between bookmarks, display gaps, camera cuts, uneven 120 Hz pairs, individual pictures and optional thumbnails. For a rolling clip the viewer starts at the first retained mark and reports how many interpolated images have both adjacent real images. Step backwards to inspect the movement before the mark. The blue series switches between the interval between successive swap starts and the time spent inside each swap. The purple bar identifies a run of at least three invalid interpolated timestamps bracketed by real images with known display times. These spans are counted separately from confirmed display gaps. The session summary compares how soon the next swap followed a valid or invalid midpoint. The Python reader uses the standard library. It also writes a summary, CSV and trace-event JSON. The C++ replay needs Linux EGL headers and a library. No game assets or running GPU are needed for replay.
+Open **run46/index.html** locally to step between bookmarks, display gaps, camera cuts, uneven 120 Hz pairs, individual pictures and optional thumbnails. For a rolling clip the viewer starts at the first retained mark and reports how many interpolated images have both adjacent real images. Step backwards to inspect the movement before the mark. The blue series switches between the interval between successive swap starts and the time spent inside each swap. The purple bar identifies a run of at least three invalid interpolated timestamps bracketed by real images with known display times. These spans are counted separately from confirmed display gaps. The session summary compares how soon the next swap followed a valid or invalid midpoint. The Python reader uses the standard library. It also writes a summary, CSV and trace-event JSON. The C++ replay needs Linux EGL headers and a library. No game assets or running GPU are needed for replay.
 
 A picture gets one ID at enqueue, even if the queue later evicts it. The worker adds the dequeue, blit submission, deadlines and window swap times. The asynchronous Android EGL history attaches GPU completion, compositor latch and display results to the original picture by ID. Missing events, surface transitions and uncertain intervals remain separate from known gaps. Render time covers work before midpoint replay and repeats on both members of a pair. Midpoint time is CPU wall time inside replay. Draw, shader, matching and guest wait counters are deltas since the preceding enqueue. Sum them over the pair for a game frame. Missed or rejected matches can be intentional. An isolated count does not diagnose visual corruption.
 
@@ -347,7 +359,7 @@ In a Galaxy S25 Ultra sample from an internal static build, shader parameter upd
 
 ## Optional touch controls
 
-In builds from the current source, **Settings → Touch controls** is now **Settings → Controls**. Turn on **Swap X/Y on controller** for Xbox-style X on the left and Y on top. The touch layout stays the same.
+Open **Settings → Controls** or **Pause → Controls**. Turn on **Swap X/Y on controller** for Xbox-style X on the left and Y on top. You can independently enable **Swap A/B on controller** for A on the right and B on the bottom. The touch layout stays the same.
 
 | Launcher choice | In the game |
 | --- | --- |
@@ -388,7 +400,7 @@ A pass means the device can run the synthetic PowerPC function, allocate the gue
 
 ## Optional developer builds on a PC
 
-Run all commands from the project root. This standalone source kit includes the needed upstream sources and pinned SDL and compression source archives. The builder stages WiiKit and applies both runtime patches automatically.
+Run all commands from the project root. GitHub’s **Source code (zip)** for the release includes the needed upstream sources and pinned SDL and compression source archives. The builder stages WiiKit and applies the runtime patches automatically.
 
 The tested host is Linux x86-64. WSL2 can use the Linux tools on Windows. Keep the checkout and build under a short path. Install Git, Python 3.12+, JDK 21, a C++20 compiler, zlib development headers, Android SDK Command-line Tools, CMake 3.22+ and Ninja. Host tests also use the system Zstandard library. The Android SDK Manager can supply CMake and Ninja together.
 
@@ -404,10 +416,10 @@ Adjust the SDK and JDK paths to your installation. `ANDROID_NDK_HOME` can overri
 
 | Mode | Output under `build/android/` |
 | --- | --- |
-| `--public` | `public/arm64-v8a/TLS-Preview-0.45-arm64-v8a.apk` |
-| `--public --release` | `public/arm64-v8a/TLS-Android-0.45-arm64-v8a.apk` |
-| `--portable` | `portable/arm64-v8a/TLS-Portable-0.45-arm64-v8a.apk` |
-| `--rvz /path/to/your-game.rvz` or `--portable --static-inputs /path/to/TLS-Static-Inputs.zip` | `static-portable/arm64-v8a/TLS-Static-0.45-arm64-v8a.apk` |
+| `--public` | `public/arm64-v8a/TLS-Preview-0.46-arm64-v8a.apk` |
+| `--public --release` | `public/arm64-v8a/TLS-Android-0.46-arm64-v8a.apk` |
+| `--portable` | `portable/arm64-v8a/TLS-Portable-0.46-arm64-v8a.apk` |
+| `--rvz /path/to/your-game.rvz` or `--portable --static-inputs /path/to/TLS-Static-Inputs.zip` | `static-portable/arm64-v8a/TLS-Static-0.46-arm64-v8a.apk` |
 | Default diagnostic | `probe/arm64-v8a/TLS-Probe-arm64-v8a.apk` |
 | `--abi x86_64` diagnostic | `probe/x86_64/TLS-Probe-x86_64.apk` |
 | `--game /path/to/game` | `private/arm64-v8a/TLS-Private-arm64-v8a.apk` |
@@ -431,7 +443,7 @@ python3 android/build.py --portable --static-inputs "/path/to/TLS-Static-Inputs.
 
 Alternatively use `--portable --game "/path/to/game"` with a complete extraction. The build checks the executable revision and export table, runs WiiKit on the host and uses the NDK to compile the generated C++ into the app. It verifies required hooks and checks the disc callbacks as a group. The input ZIP is unpacked temporarily. Generated and compiled code remains under `build/android/` and must stay private. `--install` with `--portable` installs the APK without copying any game files over ADB.
 
-**Signing matters.** Keep `build/android/debug.keystore` across your own builds. The source kit excludes credentials. A new key cannot update an existing installation signed by a different key. Uninstalling will erase imported files and saves.
+**Signing matters.** Keep `build/android/debug.keystore` across your own builds. The repository excludes credentials. A new key cannot update an existing installation signed by a different key. Uninstalling will erase imported files and saves.
 
 ## Separate developer build without the portable launcher
 
@@ -459,7 +471,7 @@ Saves use the app's private `files/nand/` directory. Shader binaries use its pri
 
 * `build.py` stages WiiKit `241ab87091571df299196d1064eb2791d111eeed` under `build/android/stage/`, applies the PC patch and then `android/wiikit.patch`. The checked-out submodule and desktop targets stay untouched. Android uses SDLActivity, `libSDL3.so` and `libmain.so`. Linux code remapping and the desktop crash handler are disabled on Android.
 * `native/gles.cpp` implements the renderer's needed desktop operations with ES bindings, explicit uploads and a depth readback compute shader. `native/shaders.cpp` translates generated GX and fullscreen shaders to GLSL ES 3.20. It remaps clip depth and implements per-texture LOD bias. Integer viewport rounding, the single-source blend approximation and partial colour logic operations may cause visual errors.
-* Fresh Static installs use 3× and Smooth 60. Fresh Hybrid installs use 1× and Original 30. Both use 16:9 and automatic touch controls. Only the separate developer build without the launcher requires a physical gamepad. The launcher offers fixed scales and optional 60 FPS interpolation. Automatic scaling, desktop helper processes and HD texture setup are unavailable. The portable build imports RVZ files and extracted folders. Startup compilation, synchronous fallback, readbacks and driver work can stall. An unrecoverable EGL context loss requires restarting.
+* Fresh Static installs use 3× and Smooth 60. Fresh Hybrid installs use 1× and Original 30. Both use 16:9 and automatic touch controls. Only the separate developer build without the launcher requires a physical gamepad. The launcher offers fixed scales and optional 60 FPS interpolation. Automatic scaling and desktop helper processes are unavailable. The launcher supports [experimental HD texture packs](#hd-texture-packs). The portable build imports RVZ files and extracted folders. Startup compilation, synchronous fallback, readbacks and driver work can stall. An unrecoverable EGL context loss requires restarting.
 * File selection, diagnostics and app-specific data directory follow the approach of [Lost Odyssey Recomp](https://github.com/freefrank/LostOdysseyRecomp). This implementation uses WiiKit's existing GX renderer with OpenGL ES.
 
 ## Verification and next milestone
@@ -547,6 +559,6 @@ The dispatcher harness compares register and memory results with the reference s
 
 ## Licence
 
-See the [0.45 distribution checklist](../DISTRIBUTION.md) and [toolchain licences](device/toolchain/README.md).
+See the [0.46 distribution checklist](../DISTRIBUTION.md) and [toolchain licences](device/toolchain/README.md).
 
 Android additions are distributed under the project's GPL v3 licence. See `LICENSE`, `licenses/` and `wiikit/LICENSE` for upstream terms. SDL 3.2.24 is distributed under its zlib licence in the included source archive. The RVZ reader uses Zstandard 1.5.7 (BSD), bzip2 1.0.8 and the public-domain LZMA and LZMA2 decoding files from 7-Zip 25.01. Their notices are included at `assets/rvz-licenses.txt` in the APK. The APK includes the project, SDL and MIT notices at `assets/notices.txt`. The original sword, crescent and ribbon illustration was generated for this fork and contains no extracted game artwork. The game belongs to its respective rights holders.

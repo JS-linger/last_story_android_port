@@ -43,7 +43,7 @@ public final class PerformanceReportTest {
     }
 
     private static void checkAudio() throws Exception {
-        String version = HEADER.replace("0.6", "0.45");
+        String version = HEADER.replace("0.6", "0.46");
         String balanced = "audio: output Balanced AAudio 48000 Hz 768 frames\n";
         String original = "audio: output Original AAudio 44100 Hz 256 frames\n";
         String compat = "audio: output Compatibility openslES 48000 Hz 1024 frames\n";
@@ -51,7 +51,7 @@ public final class PerformanceReportTest {
         String last = "audio: health queue 82 ms underruns 2 dropped 37\n";
         String disconnect = "ERROR: aaudio: Audio device triggered error -899 (AAUDIO_ERROR_DISCONNECTED)\n";
         String shortLog = version + balanced + start + READY + STAGES;
-        check(read(shortLog), "TLS 0.45", "Draw stages sampled 1 in 8",
+        check(read(shortLog), "TLS 0.46", "Draw stages sampled 1 in 8",
                 "Audio · Balanced · AAudio · 48000 Hz · 768 frames",
                 "Audio queue · 101 ms · Underruns 0 · Dropped blocks 0");
         if (!PerformanceReport.logExcerpt(log).equals(shortLog)) throw new AssertionError("Short audio log changed");
@@ -78,6 +78,17 @@ public final class PerformanceReportTest {
     public static void main(String[] args) throws Exception {
         log = new File(args[0]);
         checkAudio();
+        check(read(HEADER.replace("0.6", "0.45") + READY + STAGES),
+                "TLS 0.45", "Draw stages sampled 1 in 8");
+        String pack = HEADER + "hd textures: 125 pictures found in /private/hdtextures\n";
+        check(read(pack + READY), "HD textures · No replacements drawn");
+        check(read(pack + "hd textures: first replacement drawn\n" +
+                "hd textures: upload failed (505), keeping original texture\n" + READY.repeat(200)),
+                "HD textures · In use", "Some textures failed to load");
+        String textureExcerpt = PerformanceReport.logExcerpt(log);
+        if (!textureExcerpt.contains("HD textures · In use") || textureExcerpt.contains("/private/hdtextures") ||
+                textureExcerpt.length() > 27 * 1024) throw new AssertionError("Incorrect HD status in long log");
+        if (read(HEADER + READY).contains("HD textures")) throw new AssertionError("No pack selected");
         String trial = HEADER.replace("0.6", "0.10") + GRAPHICS.replace("60 interpolated", "native 60 trial (save copy)")
                 + READY.replace("30.0 fps (30", "60.0 fps (60") + OUTPUT.replace("middle 30.0", "middle 0.0");
         check(read(trial), "TLS 0.10", "native 60 trial (save copy)", "Game 60.0 FPS", "Output 60.0 FPS",

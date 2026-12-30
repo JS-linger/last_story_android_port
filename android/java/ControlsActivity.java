@@ -24,7 +24,7 @@ public final class ControlsActivity extends Activity {
     static final String[] MODES = { "Auto", "On", "Off" };
     private static final int INK = 0xff0c1822, PAPER = 0xfffff4d9, SOFT = 0xffb5cdd6, MINT = 0xff97ebe0;
     private final Button[] modeButtons = new Button[3];
-    private Switch swapXY;
+    private Switch swapAB, swapXY;
     private TextView hint, sample;
     private TouchOverlay overlay;
     private SharedPreferences prefs;
@@ -145,15 +145,10 @@ public final class ControlsActivity extends Activity {
         body.setGravity(Gravity.CENTER);
         body.setPadding(dp(4), dp(6), dp(4), dp(6));
         scroll.addView(body);
-        swapXY = new Switch(this);
-        swapXY.setTextSize(14);
-        swapXY.setTextColor(PAPER);
-        swapXY.setSwitchPadding(dp(8));
-        swapXY.setMinHeight(dp(48));
-        swapXY.setChecked(values.getBooleanExtra(TouchOverlay.SWAP_XY, false));
-        swapXY.setText(controllerLabel(swapXY.isChecked()));
-        swapXY.setOnCheckedChangeListener((v, checked) -> v.setText(controllerLabel(checked)));
-        body.addView(swapXY, -1, -2);
+        swapAB = controllerSwitch(body, values.getBooleanExtra(TouchOverlay.SWAP_AB, false),
+                "Swap A/B on controller", "A on the bottom  ·  B right", "A on the right  ·  B below");
+        swapXY = controllerSwitch(body, values.getBooleanExtra(TouchOverlay.SWAP_XY, false),
+                "Swap X/Y on controller", "X on top  ·  Y on the left", "X on the left  ·  Y on top");
         TextView title = label(body, "Touch controls", 23, PAPER);
         title.setTypeface(Typeface.SERIF);
         sample = label(body, "Try the sticks and buttons", 13, MINT);
@@ -191,23 +186,33 @@ public final class ControlsActivity extends Activity {
             if (width != box.width) { box.width = width; scroll.setLayoutParams(box); }
         });
         setContentView(root);
-        swapXY.requestFocus();
+        swapAB.requestFocus();
     }
 
-    private static String controllerLabel(boolean swapped) {
-        return "Swap X/Y on controller\n" + (swapped ? "X on the left  ·  Y on top" : "X on top  ·  Y on the left");
+    private Switch controllerSwitch(LinearLayout body, boolean initial, String title, String normal, String swapped) {
+        Switch toggle = new Switch(this);
+        toggle.setTextSize(14);
+        toggle.setTextColor(PAPER);
+        toggle.setSwitchPadding(dp(8));
+        toggle.setMinHeight(dp(48));
+        toggle.setChecked(initial);
+        toggle.setText(title + "\n" + (initial ? swapped : normal));
+        toggle.setOnCheckedChangeListener((v, checked) -> v.setText(title + "\n" + (checked ? swapped : normal)));
+        body.addView(toggle, -1, -2);
+        return toggle;
     }
 
     @Override protected void onPause() {
         overlay.reset();
         prefs.edit().putInt(TouchOverlay.MODE, mode).putInt(TouchOverlay.SIZE, size)
                 .putInt(TouchOverlay.OPACITY, opacity).putBoolean(TouchOverlay.HAPTICS, feedback)
+                .putBoolean(TouchOverlay.SWAP_AB, swapAB.isChecked())
                 .putBoolean(TouchOverlay.SWAP_XY, swapXY.isChecked()).apply();
         super.onPause();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_A) {
-            if (getCurrentFocus() == null) swapXY.requestFocusFromTouch();
+            if (getCurrentFocus() == null) swapAB.requestFocusFromTouch();
             super.dispatchKeyEvent(ImportActivity.confirmKey(e));
             return true;
         }

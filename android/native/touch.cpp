@@ -10,7 +10,8 @@
 #endif
 
 namespace {
-std::atomic<bool> swap_xy{false};
+constexpr uint32_t a = 0x0010, b = 0x0040, x = 0x0008, y = 0x0020;
+std::atomic<uint32_t> swap_pairs{0};
 std::mutex lock;
 ClassicState live;
 constexpr uint32_t left = 0x2000, right = 0x0200, valid = 0xf6ff; // exclude Home and reserved bit
@@ -25,15 +26,16 @@ void normalize(float& x, float& y) {
 }
 }
 
-void tls_set_swap_xy(bool enabled) {
-    swap_xy.store(enabled, std::memory_order_relaxed);
+void tls_set_controller_swaps(bool ab, bool xy) {
+    swap_pairs.store((ab ? a | b : 0u) | (xy ? x | y : 0u), std::memory_order_relaxed);
 }
 
 uint32_t tls_controller_buttons(uint32_t buttons) {
-    constexpr uint32_t x = 0x0008, y = 0x0020;
-    const uint32_t xy = buttons & (x | y);
-    if (swap_xy.load(std::memory_order_relaxed) && (xy == x || xy == y))
-        buttons ^= x | y;
+    // Only flip a pair when exactly one of its buttons is held.
+    const uint32_t held = buttons & swap_pairs.load(std::memory_order_relaxed);
+    const uint32_t ab = held & (a | b), xy = held & (x | y);
+    if (ab == a || ab == b) buttons ^= a | b;
+    if (xy == x || xy == y) buttons ^= x | y;
     return buttons;
 }
 
@@ -78,8 +80,8 @@ ClassicState tls_touch_state(bool kpad_read) {
 
 #ifdef __ANDROID__
 extern "C" JNIEXPORT void JNICALL
-Java_org_laststory_nativeport_MainActivity_nativeSwapXY(JNIEnv*, jclass, jboolean enabled) {
-    tls_set_swap_xy(enabled != JNI_FALSE);
+Java_org_laststory_nativeport_MainActivity_nativeControllerSwaps(JNIEnv*, jclass, jboolean ab, jboolean xy) {
+    tls_set_controller_swaps(ab != JNI_FALSE, xy != JNI_FALSE);
 }
 
 extern "C" JNIEXPORT void JNICALL

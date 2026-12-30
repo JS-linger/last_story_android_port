@@ -31,6 +31,7 @@ import org.libsdl.app.SDLSurface;
 public final class MainActivity extends SDLActivity {
     static final String AUDIO_MODE = "audioMode";
     static final String UNDUB = "undub";
+    static final String HD_TEXTURES = "hdTextures";
     private SaveArchive saveLock;
     private String gameLibrary;
 
@@ -54,11 +55,16 @@ public final class MainActivity extends SDLActivity {
             File root = new File(getFilesDir(), "undub");
             boolean use = saveLock != null && getIntent().getBooleanExtra(UNDUB, false)
                     && new File(root, "ready.txt").isFile() && !new File(root, "disabled").exists();
+            File textures = new File(getFilesDir(), "hdtextures");
+            boolean hd = saveLock != null && getIntent().getBooleanExtra(HD_TEXTURES, false)
+                    && new File(textures, "ready.txt").isFile() && !new File(textures, "disabled").exists();
             try {
                 if (use) android.system.Os.setenv("WIIKIT_OVERLAY", root.getAbsolutePath(), true);
                 else android.system.Os.unsetenv("WIIKIT_OVERLAY");
+                if (hd) android.system.Os.setenv("WIIKIT_HDTEX", textures.getAbsolutePath(), true);
+                else android.system.Os.unsetenv("WIIKIT_HDTEX");
             } catch (android.system.ErrnoException e) {
-                throw new IllegalStateException("Could not select the game audio.", e);
+                throw new IllegalStateException("Could not select game content.", e);
             }
         }
         if (!BuildVariant.DEVICE || isDiagnostic()) {
@@ -86,7 +92,7 @@ public final class MainActivity extends SDLActivity {
     private boolean playSession, pauseStickHeld;
     private final PauseNavigation.OpenKey pauseKey = new PauseNavigation.OpenKey();
     private static native void nativePlayPaused(boolean paused);
-    private static native void nativeSwapXY(boolean enabled);
+    private static native void nativeControllerSwaps(boolean ab, boolean xy);
     private static native void nativeTouch(int buttons, float lx, float ly, float rx, float ry, boolean clear);
     private static native int nativeColorMode(int mode);
     private static native void nativeTracePoint(float x, float y);
@@ -171,7 +177,7 @@ public final class MainActivity extends SDLActivity {
         body.setGravity(Gravity.CENTER_VERTICAL);
         body.setPadding(dp(36), dp(22), dp(36), dp(22));
         scroll.addView(body);
-        label(body, 12, 0xff7ddbc8, "THE LAST STORY    /    NATIVE    +    ANDROID     " + (getPackageName().endsWith(".portable") ? "0.45" : "0.1"))
+        label(body, 12, 0xff7ddbc8, "THE LAST STORY    /    NATIVE    +    ANDROID     " + (getPackageName().endsWith(".portable") ? "0.46" : "0.1"))
                 .setLetterSpacing(0.10f);
         status = label(body, 26, 0xfff6f2e8, "Checking runtime…");
         status.setTypeface(Typeface.DEFAULT_BOLD);
@@ -258,7 +264,8 @@ public final class MainActivity extends SDLActivity {
     }
 
     private void applyControls() {
-        nativeSwapXY(getIntent().getBooleanExtra(TouchOverlay.SWAP_XY, false));
+        nativeControllerSwaps(getIntent().getBooleanExtra(TouchOverlay.SWAP_AB, false),
+                getIntent().getBooleanExtra(TouchOverlay.SWAP_XY, false));
         if (getIntent().getIntExtra(TouchOverlay.MODE, TouchOverlay.AUTO) == TouchOverlay.OFF) return;
         touch = new TouchOverlay(this, getIntent(), false, (p, clear) ->
                 nativeTouch(p.buttons, p.left.dx, p.left.dy, p.right.dx, p.right.dy, clear));
@@ -312,6 +319,7 @@ public final class MainActivity extends SDLActivity {
                 .putExtra(TouchOverlay.SIZE, current.getIntExtra(TouchOverlay.SIZE, 100))
                 .putExtra(TouchOverlay.OPACITY, current.getIntExtra(TouchOverlay.OPACITY, 60))
                 .putExtra(TouchOverlay.HAPTICS, current.getBooleanExtra(TouchOverlay.HAPTICS, true))
+                .putExtra(TouchOverlay.SWAP_AB, current.getBooleanExtra(TouchOverlay.SWAP_AB, false))
                 .putExtra(TouchOverlay.SWAP_XY, current.getBooleanExtra(TouchOverlay.SWAP_XY, false)));
     }
 

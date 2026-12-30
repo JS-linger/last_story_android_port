@@ -68,7 +68,7 @@ int main() {
         key(SDL_GAMEPAD_BUTTON_RIGHT_STICK, true);
         until([&] { return tls_play::parked && !state().buttons && !state().lx; });
         assert(menus == 1 && frozen);
-        tls_set_swap_xy(true); // The held top button stays suppressed until release.
+        tls_set_controller_swaps(true, true); // The held top button stays suppressed until release.
         key(SDL_GAMEPAD_BUTTON_LEFT_STICK, false);
         key(SDL_GAMEPAD_BUTTON_RIGHT_STICK, false);
         std::this_thread::sleep_for(45ms);
@@ -82,7 +82,7 @@ int main() {
         key(SDL_GAMEPAD_BUTTON_WEST, false);
         key(SDL_GAMEPAD_BUTTON_NORTH, true);
         key(SDL_GAMEPAD_BUTTON_EAST, true);
-        until([&] { return state().buttons == (CL_Y | CL_B); });
+        until([&] { return state().buttons == (CL_Y | CL_A); });
         key(SDL_GAMEPAD_BUTTON_NORTH, false);
         key(SDL_GAMEPAD_BUTTON_EAST, false);
         key(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true);
