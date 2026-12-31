@@ -7,13 +7,16 @@
 int main() {
     const char* sizes[] = {"1", "1.5", "2", "2.5", "3", "1", "1", "1"};
     const char* strengths[] = {"100", "50", "0", "100"};
-    for (int bits = 2047; bits >= 0; --bits) {
+    for (int bits = 4095; bits >= 0; --bits) {
         std::vector<std::string> args{"wiiboot", "--vsync"};
         const auto options = TlsGraphicsOptions::decode(bits);
         const bool trial = (bits & 1024) != 0;
-        const bool replay = (bits & 8) && !trial;
+        const bool original = (bits & 2048) != 0;
+        assert(options.original_trial == original && options.trial() == (original || trial));
+        const bool replay = (bits & 8) && !trial && !original;
         assert(options.native_trial == trial && options.smooth == replay);
         assert(std::string(options.mode()) == (trial ? "native 60 trial (save copy)" :
+               original ? "original 30 trial (save copy)" :
                replay ? "60 interpolated" : "30 original"));
         options.configure(args);
         std::vector<std::string> expected{"wiiboot", "--vsync", "--scale", sizes[bits & 7]};
@@ -30,5 +33,5 @@ int main() {
         verify("TLS_DOF_SOFT", (bits & 256) ? "1" : "0");
         verify("TLS_GODRAYS_HALF", (bits & 512) ? "1" : "0");
     }
-    std::puts("PASS   2048 portable graphics bit patterns, arguments, matrix tags and effects");
+    std::puts("PASS   4096 portable graphics bit patterns, arguments, matrix tags and effects");
 }

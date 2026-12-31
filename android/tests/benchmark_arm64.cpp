@@ -23,6 +23,7 @@ uint32_t tls_symbol(const char*) { std::abort(); }
 PPCFunc tls_hook(const char*, PPCFunc) { std::abort(); }
 void ppc_gather32(uint32_t) { std::abort(); }
 double tls_speed(uint32_t) { std::abort(); }
+double tls_motion60(uint32_t, double, double) { std::abort(); }
 double tls_unspeed() { std::abort(); }
 uint32_t tls_count(uint32_t, uint32_t, uint32_t) { std::abort(); }
 extern "C" int __android_log_vprint(int, const char*, const char*, va_list) { return 0; }

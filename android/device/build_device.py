@@ -136,8 +136,9 @@ def main():
     parser.add_argument("--offline", action="store_true", help="Require cached packages and SDL/RVZ source archives")
     parser.add_argument("--undub-preview", action="store_true",
                         help="Install separately from the public app for Japanese voice testing")
-    parser.add_argument("--motion-test", "--shadow-test", "--restart-test", action="store_true",
-                        help="Also build a separately installable interpolation refinements test variant")
+    parser.add_argument("--native60-test", "--motion-test", "--shadow-test", "--restart-test",
+                        dest="motion_test", action="store_true",
+                        help="Also build a separately installable Native 60 test variant")
     parser.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 2))
     args = parser.parse_args()
     if args.jobs < 1:

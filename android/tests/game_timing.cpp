@@ -14,6 +14,50 @@ uint32_t ppc_io_read(uint32_t, int) { std::abort(); }
 void ppc_io_write(uint32_t, uint32_t, int) { std::abort(); }
 #include "../../tools/tls.cpp"
 
+// Two 60 Hz advances should give the same filtered state as one 30 Hz
+// advance when the input and gain stay constant, away from snap thresholds.
+// The real engine also changes its heading, collisions and gains mid-step.
+static void test_movement(bool native) {
+    const unsigned steps = native ? 2 : 1;
+    auto close = [](double a, double b) { assert(std::abs(a - b) < 1e-6); };
+    for (unsigned site : {0x8013CE38u, 0x80140700u, 0x801429F0u}) {
+        for (float initial : {0.f, 0.1f, 0.55f, 1.4f}) {
+            for (float input : {0.f, 0.25f, 1.f, 1.5f}) {
+                auto advance = [&](float v, bool patched) {
+                    const float a = 0.85f * v;
+                    const float b = float(double(0.26f) * input - 0.125f * a);
+                    return patched ? float(tls_motion60(site, a, b)) : a + b;
+                };
+                float v = initial;
+                for (unsigned j = 0; j < steps; ++j) v = advance(v, true);
+                const float expected = advance(initial, false);
+                if (!native) assert(v == expected);
+                close(v, expected);
+            }
+        }
+    }
+    for (unsigned site : {0x8013CE00u, 0x801429B8u}) {
+        double response = -0.25;
+        for (unsigned j = 0; j < steps; ++j)
+            response = tls_motion60(site, response, 0.175 - 0.4 * response);
+        close(response, 0.025);
+    }
+    for (double gain : {0.0, 0.05, 0.5, 0.95, 1.0}) {
+        double angle = -2.;
+        for (unsigned j = 0; j < steps; ++j)
+            angle -= tls_motion60(0x8013CCE8, angle, gain);
+        close(angle, -2. * (1. - gain));
+    }
+    for (unsigned site : {0x8013CE58u, 0x8013CE74u, 0x80140720u, 0x8014073Cu, 0x80142A10u, 0x80142A2Cu}) {
+        for (double dt : {0., 0.3, 1., 1.5}) {
+            double side = 1.;
+            for (unsigned j = 0; j < steps; ++j)
+                side *= 1. - std::min(1., tls_motion60(site, 0.7, dt / steps));
+            close(side, 1. - std::min(1., 0.7 * dt));
+        }
+    }
+}
+
 int main() {
     assert(mem_init());
     std::set<unsigned> timers;
@@ -29,6 +73,7 @@ int main() {
     unsigned channel = 0;
     for (bool native : {false, true, false}) {
         tls_android_timing(native);
+        test_movement(native);
         const unsigned ticks = native ? 2 : 1;
         assert(want_fps == 30 * ticks);
         assert(tls_speed(0x802F0988u) == 1.0 / ticks);
@@ -72,5 +117,5 @@ int main() {
         assert(press(zl) == zl);
         ++channel;
     }
-    std::puts("PASS   Native 60 speed, retrace, 14 counters, event cadence, trigger timing and reset");
+    std::puts("PASS   Native 60 movement, speed, retrace, 14 counters, event cadence, trigger timing and reset");
 }

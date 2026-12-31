@@ -7,7 +7,7 @@
 #include <cstdint>
 
 // The launcher can disable the HUD independently of the one-line log.
-void tls_perf_overlay(bool enabled, bool trial = false);
+void tls_perf_overlay(bool enabled, bool trial = false, bool original_trial = false);
 
 #ifdef __ANDROID__
 void tls_shader_progress(int ready, bool warming);

@@ -188,9 +188,9 @@ Test the same busy area for at least 30 seconds after the first visit. The goal 
 
 ### Test Native 60
 
-On the static build with hybrid mode off, open **Graphics**, pick the scale and effects you want to try, then choose **Test Native 60** → **Start test**. This starts a single session immediately. The normal **Save** and **Play** buttons keep the original 30 and Smooth 60 settings. The existing 1080p+ / 60 preset continues to select Smooth 60.
+For the [0.6 movement and camera trials](device/NATIVE060.md), open **Settings → Graphics → Test Native 60** and choose **Original 30** or **Native 60**. Leave hybrid mode off. Run the same route with each setting and use **Settings → Advanced → Last performance → Export ticks** after each run. Export before starting the next session. Regular Play and the 1080p+ / 60 preset keep their existing behaviour.
 
-The test uses the PC port’s experimental “60 by the game” timing. It targets one game update every retrace, with no intermediate render. The frame counter is enabled for the trial. Look for **Test save**, close to 60 game and 60 out, and **Interpolated 0.0 FPS** in **Last performance**. At 3× compare the same scene, hilt motion relative to the hand, time to walk a fixed route, attack timing and cutscene audio against Original 30. A device can submit 60 images per second even while a game timer runs at the wrong rate.
+The Native 60 run builds on the PC port’s experimental “60 by the game” timing. It targets one game update every retrace, with no intermediate render. The frame counter is enabled for the trial. Look for **Test save**, close to 60 game and 60 out, and **Interpolated 0.0 FPS** in **Last performance**. At 3× compare the same scene, hilt motion relative to the hand, time to walk a fixed route, attack timing and cutscene audio against Original 30. A device can submit 60 images per second even while a game timer runs at the wrong rate.
 
 **Trial progress is temporary.** Each test copies the current app-private `nand` directory into `native60-trial`. It supplies this copy as the runtime NAND and replaces the previous test copy. A copy failure aborts the launch. Regular Play uses the normal saves. Neither the test mode nor draft graphics options are saved by starting a test.
 

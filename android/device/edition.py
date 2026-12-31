@@ -9,9 +9,9 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-VERSION, CODE = "0.5.2", 58
+VERSION, CODE = "0.6.0-dev", 59
 PACKAGE = "org.laststory.nativeport.wiikit.portable"
-TEST_PACKAGE, TEST_LABEL = "org.laststory.nativeport.pacing052.portable", "The Last Story 0.5.2 Pacing"
+TEST_PACKAGE, TEST_LABEL = "org.laststory.nativeport.native060.portable", "The Last Story 0.6 Test"
 PREVIEW_PACKAGE = "org.laststory.nativeport.undub.portable"
 LABEL, PREVIEW_LABEL = "The Last Story Native", "The Last Story Undub"
 BASENAME = f"The-Last-Story-Native-{VERSION}-arm64-v8a"

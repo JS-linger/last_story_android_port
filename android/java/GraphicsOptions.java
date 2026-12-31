@@ -7,6 +7,8 @@ final class GraphicsOptions {
     static final String[] BLOOM = {"100%", "50%", "Off"};
     static final int SCALE_3X = 4;
     static final int PRESET_1080P60 = SCALE_3X | 8;
+    // Only set on an individual launch intent. encode() always drops these bits.
+    static final int TEST_NATIVE_60 = 1024, TEST_ORIGINAL_30 = 2048;
     static final int SHADOWS = 64, NO_GRADING = 128, SOFT_FOCUS = 256, HALF_RAYS = 512;
     private static final int EFFECTS = SHADOWS | NO_GRADING | SOFT_FOCUS | HALF_RAYS;
     private static final String[] PIXELS = {"1×", "2.25×", "4×", "6.25×", "9×"};
@@ -29,6 +31,10 @@ final class GraphicsOptions {
     int encode() {
         return index(scale, SCALE.length) | (smooth ? 8 : 0)
                 | (index(bloom, BLOOM.length) << 4) | (effects & EFFECTS);
+    }
+
+    int trialBits(boolean native60) {
+        return (encode() & ~8) | (native60 ? TEST_NATIVE_60 : TEST_ORIGINAL_30);
     }
 
     void apply1080p60() {

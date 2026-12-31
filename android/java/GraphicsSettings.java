@@ -31,7 +31,7 @@ final class GraphicsSettings {
     private final Dialog dialog;
     private final Runnable onSave;
     private final String trialUnavailable;
-    private final Native60Trial trial;
+    private final TimingTrial trial;
     private final GraphicsOptions options;
     private final CheckBox[] switches = new CheckBox[4];
     private RadioGroup resolution, frames, bloom;
@@ -45,9 +45,9 @@ final class GraphicsSettings {
                 .getInt(GraphicsOptions.KEY, BuildVariant.STATIC ? GraphicsOptions.PRESET_1080P60 : 0));
     }
 
-    interface Native60Trial { boolean launch(GraphicsOptions draft); }
+    interface TimingTrial { boolean launch(int trialBits); }
 
-    GraphicsSettings(Activity activity, Runnable onSave, String trialUnavailable, Native60Trial trial) {
+    GraphicsSettings(Activity activity, Runnable onSave, String trialUnavailable, TimingTrial trial) {
         this.activity = activity;
         this.onSave = onSave;
         this.trialUnavailable = trialUnavailable;
@@ -162,15 +162,19 @@ final class GraphicsSettings {
     private void confirmNative60() {
         if (trialUnavailable != null) return;
         ImportActivity.showAlert(new AlertDialog.Builder(activity)
-                .setTitle("Test Native 60 for one launch?")
+                .setTitle("Compare game speed")
                 .setMessage(GraphicsOptions.SCALE[options.scale] + "  ·  " + GraphicsOptions.dimensions(options.scale)
                         + "  ·  Selected effects\n\n"
-                        + "Targets 60 game updates per second without interpolation. Movement, combat and cutscenes may run at the wrong speed.\n\n"
-                        + "Each test uses a fresh temporary copy of your saves. The next test discards test progress. "
-                        + "Your normal saves and settings stay unchanged.")
+                        + "Each test uses a fresh copy of your saves, original textures and no interpolation. "
+                        + "Native 60 may change movement, combat and cutscene timing. Test progress is temporary.\n\n"
+                        + "Both tests record game timing, movement and controller input. "
+                        + "Use Last performance → Export ticks before starting another run.")
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Start test", (d, which) -> {
-                    if (trial.launch(options)) dialog.dismiss();
+                .setNeutralButton("Original 30", (d, which) -> {
+                    if (trial.launch(options.trialBits(false))) dialog.dismiss();
+                })
+                .setPositiveButton("Native 60", (d, which) -> {
+                    if (trial.launch(options.trialBits(true))) dialog.dismiss();
                 }));
     }
 

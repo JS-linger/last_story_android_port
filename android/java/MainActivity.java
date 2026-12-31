@@ -179,7 +179,7 @@ public final class MainActivity extends SDLActivity {
         body.setGravity(Gravity.CENTER_VERTICAL);
         body.setPadding(dp(36), dp(22), dp(36), dp(22));
         scroll.addView(body);
-        label(body, 12, 0xff7ddbc8, "THE LAST STORY    /    NATIVE    +    ANDROID     " + (getPackageName().endsWith(".portable") ? "0.5.2" : "0.1"))
+        label(body, 12, 0xff7ddbc8, "THE LAST STORY    /    NATIVE    +    ANDROID     " + (getPackageName().endsWith(".portable") ? "0.6.0-dev" : "0.1"))
                 .setLetterSpacing(0.10f);
         status = label(body, 26, 0xfff6f2e8, "Checking runtime…");
         status.setTypeface(Typeface.DEFAULT_BOLD);
@@ -231,7 +231,7 @@ public final class MainActivity extends SDLActivity {
 
     @Override protected SDLSurface createSDLSurface(Context context) {
         // Match TlsGraphicsOptions::decode and the launcher's inverted pacing bit.
-        final boolean smooth = (graphicsOptions() & (8 | 1024)) == 8;
+        final boolean smooth = (graphicsOptions() & (8 | GraphicsOptions.TEST_NATIVE_60 | GraphicsOptions.TEST_ORIGINAL_30)) == 8;
         if (Build.VERSION.SDK_INT < 30 || !getPackageName().endsWith(".portable") ||
                 isDiagnostic() || !smooth || (performanceOptions() & 64) != 0)
             return super.createSDLSurface(context);
@@ -669,7 +669,7 @@ public final class MainActivity extends SDLActivity {
                 android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
                         -2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
                 lp.bottomMargin = dp(10);
-                boolean smooth = (graphicsOptions() & (8 | 1024)) == 8;
+                boolean smooth = (graphicsOptions() & (8 | GraphicsOptions.TEST_NATIVE_60 | GraphicsOptions.TEST_ORIGINAL_30)) == 8;
                 if (smooth && getPackageName().endsWith(".portable") && !isDiagnostic()
                         && (performanceOptions() & (64 | 128 | 512)) == 0) {
                     LinearLayout strip = new LinearLayout(this);

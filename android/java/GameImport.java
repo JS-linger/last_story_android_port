@@ -256,6 +256,13 @@ final class GameImport {
         });
     }
 
+    void exportTicks(Uri destination, String version, long session) {
+        export(destination, "Saving trial timings…", stream -> {
+            TickArchive.write(filesDir, stream, session, version, android.os.Build.MODEL, android.os.Build.VERSION.SDK_INT);
+            return "Saved game updates and controller input as a ZIP.";
+        });
+    }
+
     void exportShadow(Uri destination, long session) {
         export(destination, "Saving shadow replay…", stream -> {
             ShadowArchive.write(filesDir, stream, session);

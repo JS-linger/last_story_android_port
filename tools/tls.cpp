@@ -12,6 +12,8 @@
 #endif
 #ifdef TLS_STATIC_GAME
 #include "game_timing.h"
+#include "native60_camera.h"
+#include "tick_trace.h"
 #include "gameplay_trace.h"
 #include "benchmark.h"
 #include "benchmark_event.h"
@@ -84,7 +86,39 @@ double tls_speed(uint32_t site) {
     return g_tls_speed;
 }
 
-namespace {
+// Each site is validated against its exact SLSEXJ instruction in speed60.py.
+// Leave the original operation and fp_single rounding in place outside the
+// test. A game's own slow motion does not change the host's update rate.
+double tls_motion60(uint32_t site, double a, double b) {
+    const bool half = g_tls_speed == 0.5;
+    switch (site) {
+    case 0x8013CE38: case 0x80140700: case 0x801429F0: {
+        if (!half) return a + b;
+        // a is the already damped (and possibly zeroed) state, b the
+        // acceleration minus the remaining drag. Recover the state before
+        // damping. For v' = A*v + B, one half step uses sqrt(A) and
+        // B/(1+sqrt(A)), preserving the terminal speed as well as decay.
+        const double prior = a / 0.85f;
+        return prior + ((a + b) - prior) / (1.0 + std::sqrt(0.85 * 0.875));
+    }
+    case 0x8013CE00: case 0x801429B8:
+        // Turn response is a first-order filter retaining 60% per frame.
+        return half ? a + b / (1.0 + std::sqrt(0.6)) : a + b;
+    case 0x8013CCE8:
+        // The gain depends on angle. Preserve the local response for this
+        // update, leaving any deliberate overshoot/snap untouched.
+        if (!half || b <= 0.0 || b >= 1.0) return a * b;
+        return a * (b / (1.0 + std::sqrt(1.0 - b)));
+    case 0x8013CE58: case 0x8013CE74: case 0x80140720:
+    case 0x8014073C: case 0x80142A10: case 0x80142A2C: {
+        // Unlike steering, dt (b) already includes the 1/2 speed factor.
+        // The game subtracts this fraction from lateral velocity.
+        const double full = 2.0 * (a * b);
+        if (!half || full <= 0.0) return a * b;
+        return full >= 1.0 ? 1.0 : full / (1.0 + std::sqrt(1.0 - full));
+    }
+    default: std::abort(); // generator and runtime must agree
+    }
 }
 
 // ---- frame counters at 60 (tools/counters60.py) ----
@@ -249,6 +283,7 @@ PPCFunc o_mtx, o_texmtx, o_shape, o_d2a, o_movie_task, o_thp, o_thp_decode, o_ev
 FILE* objlog = [] { const char* e = std::getenv("TLS_OBJLOG"); return e ? std::fopen(e, "w") : nullptr; }();
 void player_update(PPCContext& c) {
 #ifdef TLS_STATIC_GAME
+    tls_tick::player(c.r[3], [](uint32_t address) { return ld32(address); });
     if (tls_bench::active) {
         auto& sample = tls_bench::sample;
         uint32_t o = c.r[3];
@@ -710,9 +745,10 @@ void swap_frame(PPCContext& c) {
     // No input injection or changes to guest state in normal play.
     const bool tracing = tls_trace::activity_enabled.load(std::memory_order_relaxed) ||
                          tls_trace::cadence_sampling.load(std::memory_order_relaxed);
-    if (tls_bench::active || tracing) {
+    if (tls_bench::active || tracing || tls_tick::active()) {
         const auto field = tls_bench::read_field();
         const auto ev = tls_bench::read_event(ld32(kSda - 0x6180));
+        tls_tick::tick(g_update, field.normal, field.cutscene, ev.active);
         if (tracing)
             tls_trace::guest_sample(ev.id, ev.active, ev.accelerated, ev.eligible, field.normal, field.cutscene);
         if (tls_bench::active) {
@@ -742,7 +778,12 @@ void swap_frame(PPCContext& c) {
     ring("swap", c);
     o_swap(c);
     ring("swap>", c);
-    if (ahead) return;
+    if (ahead) {
+#ifdef TLS_STATIC_GAME
+        tls_tick::resume();
+#endif
+        return;
+    }
     ppc_call_indirect(c, kOSDisableInterrupts);
     uint32_t level = c.r[3];
     while (ring_count() > 0) {                         // asleep with interrupts off, as the SDK means it
@@ -751,6 +792,9 @@ void swap_frame(PPCContext& c) {
     }
     c.r[3] = level;
     ppc_call_indirect(c, kOSRestoreInterrupts);
+#ifdef TLS_STATIC_GAME
+    tls_tick::resume();
+#endif
 }
 
 // The engine's own wait (at most one frame queued) enables interrupts and
@@ -1157,7 +1201,14 @@ void install() {
     o_title = ppc_hook("NewTitleTask_Update", every_other<&o_title>);
     bool observe_player = objlog != nullptr;
 #ifdef TLS_STATIC_GAME
-    observe_player |= tls_bench::active;
+    observe_player |= tls_bench::active || tls_tick::active();
+    if (want_fps == 60) {
+        static PPCFunc original_camera;
+        original_camera = ppc_hook("GameCamera_Update", [](PPCContext& c) {
+            tls_native60_camera::update(c.r[3], g_update, [&] { original_camera(c); });
+        });
+        if (!original_camera) rt_log("Native 60: missing camera hook");
+    }
 #endif
     if (observe_player) o_player = ppc_hook("PlayerTask_Update", player_update);
     // Each position matrix the game loads through GXLoadPosMtxImm is named for the renderer's
@@ -1206,6 +1257,9 @@ void install() {
         static const bool own = [] { const char* e = std::getenv("TLS_TRIGGERS"); return e && !std::strcmp(e, "own"); }();
         if (!own) trigger_buttons(chan, st);
         if (!crossbow_a) crossbow_buttons(chan, st);
+#ifdef TLS_STATIC_GAME
+        if (chan == 0) tls_tick::input(st.buttons, st.lx, st.ly);
+#endif
     });
     // TLS_ICONS=a or b: the buttons' pictures as on an Xbox pad where A, or B, confirms
     const char* icons = icons_env;

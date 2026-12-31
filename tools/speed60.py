@@ -17,6 +17,41 @@ import glob, re, struct, sys
 GETTERS = {0x802F0988}
 
 
+# SLSEXJ CharaTask movement (TheSoraHD/TheLastStoryDecomp d5f74f9,
+# src/game/CharaTask.cpp). Match the instruction AND its guest address.
+# Unrelated uses of the same constants must retain their original behaviour.
+MOTION = {
+    0x8013CCE8: "fmuls f0, f31, f5",   # heading
+    0x8013CE00: "fadds f3, f5, f3",    # turn response
+    0x8013CE38: "fadds f0, f4, f0",    # forward inertia
+    0x8013CE58: "fmuls f0, f0, f30",   # lateral damping, X and Z
+    0x8013CE74: "fmuls f0, f0, f30",
+    0x80140700: "fadds f0, f4, f0",    # sliding
+    0x80140720: "fmuls f0, f0, f31",
+    0x8014073C: "fmuls f0, f0, f31",
+    0x801429B8: "fadds f3, f5, f3",    # alternate movement path
+    0x801429F0: "fadds f0, f4, f0",
+    0x80142A10: "fmuls f0, f0, f31",
+    0x80142A2C: "fmuls f0, f0, f31",
+}
+
+
+def patch_motion(text, seen):
+    for site, insn in MOTION.items():
+        marker = f"// {site:08X} "
+        if marker not in text:
+            continue
+        dst = insn.split()[1][1:-1]
+        expr, rhs = ("a + b", "b") if insn.startswith("fadds") else ("a * cc", "cc")
+        old = f"fp_single(c, {dst}, {expr}); }}  {marker}{insn}\n"
+        if site in seen or text.count(marker) != 1 or text.count(old) != 1:
+            sys.exit(f"speed60: unexpected movement instruction at {site:08X}")
+        new = f"tls_motion60(0x{site:08X}u, a, {rhs})"
+        text = text.replace(old, old.replace(expr, new))
+        seen.add(site)
+    return text
+
+
 def main(dol_path, out_dir):
     d = open(dol_path, 'rb').read()
     off = struct.unpack('>18I', d[0:72]); addr = struct.unpack('>18I', d[72:144]); size = struct.unpack('>18I', d[144:216])
@@ -58,6 +93,7 @@ def main(dol_path, out_dir):
     targets = {a for a in reads if func_of(a) not in writers} | GETTERS
     pat = re.compile(r'double v = \(double\)as_f32\(ld32\(ea\)\); (.*)//\s+([0-9A-F]{8}) lfs f\d+, 0x3a4\(')
     done = 0
+    motion = set()
     for path in sorted(glob.glob(out_dir + '/recomp_*.cpp')):
         s = open(path).read()
         if 'tls_speed(' in s:
@@ -78,11 +114,17 @@ def main(dol_path, out_dir):
         if line in t:
             t = t.replace(line, 'fp_single(c, 29, a * cc * tls_unspeed()); }  // 8013CC98 fmuls f29, f29, f30')
             hit[0] += 1
-        if hit[0]:
+        before = len(motion)
+        t = patch_motion(t, motion)
+        if hit[0] or before != len(motion):
             k = t.index('\n', t.rindex('#include')) + 1
-            t = t[:k] + 'double tls_speed(uint32_t site);\ndouble tls_unspeed();\n' + t[k:]
+            t = t[:k] + 'double tls_speed(uint32_t site);\ndouble tls_unspeed();\ndouble tls_motion60(uint32_t, double, double);\n' + t[k:]
             open(path, 'w').write(t)
             done += hit[0]
+    missing = MOTION.keys() - motion
+    if missing:
+        sys.exit("speed60: missing movement sites " + ", ".join(f"{pc:08X}" for pc in sorted(missing)))
+    print(f"speed60: verified {len(motion)} movement adjustments")
     print('speed60: %d reads of the speed, %d stores; %d functions store it; %d reads patched of %d wanted'
           % (len(reads), len(writes), len(writers), done, len(targets) + 1))
     if done != len(targets) + 1:

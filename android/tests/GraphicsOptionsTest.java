@@ -29,6 +29,11 @@ public final class GraphicsOptionsTest {
                         check(saved.encode() == bits);
                         check(new GraphicsOptions(saved.encode()).encode() == bits);
                         check(saved.is1080p60() == (scale == 4 && mode == 1));
+                        check(saved.trialBits(true) == ((bits & ~8) | 1024));
+                        check(saved.trialBits(false) == ((bits & ~8) | 2048));
+                        check(new GraphicsOptions(saved.trialBits(true)).encode() == (bits & ~8));
+                        check(new GraphicsOptions(saved.trialBits(false)).encode() == (bits & ~8));
+                        check(saved.encode() == bits);
                         saved.apply1080p60();
                         check(saved.is1080p60() && saved.scale == 4 && saved.smooth);
                         check(saved.effects == flags * 64 && saved.bloom == bloom);

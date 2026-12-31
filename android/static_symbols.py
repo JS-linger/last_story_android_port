@@ -9,7 +9,8 @@ import sys
 
 
 REQUIRED = {"OSLoadContext", "OSSaveContext", "OSCreateThread", "RealMode",
-            "__VIRetraceHandler", "atnGfx_SwapFrame", "WPADProbe", "KPADRead"}
+            "__VIRetraceHandler", "atnGfx_SwapFrame", "WPADProbe", "KPADRead",
+            "PlayerTask_Update", "GameCamera_Update"}
 DISC = {"DVDReadAsync", "DiscRead_Done", "DiscWait_Turn"}
 READ_A, READ_B = 0x8059DC50, 0x8059DD4C  # blocking readers in tools/tls.cpp
 

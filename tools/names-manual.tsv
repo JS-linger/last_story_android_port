@@ -70,6 +70,7 @@ addr	name	evidence
 80487490	EventManager_Update	Event::Manager's update (vtable 807900C0 [2]): the cinematics' timeline, a step a frame
 80534074	NewTitleTask_Update	NewTitleTask's update (vtable 80793A20 [2]): the title sequence's state machine (+0x2C0 frames in the state)
 800EF3E8	PlayerTask_Update	the player/party character task update (vtable 80794968 [2])
+8037F744	GameCamera_Update	SLSEXJ GameCamera::fn_8037F744, dispatches a camera mode before advancing shake and target blend (TheSoraHD/TheLastStoryDecomp d5f74f9)
 805B6124	THPPlayer_DecodeNext	the movie player: decodes the next movie frame and steps the frame count (+0x180) (called by VideoTHP_Update each update while playing)
 80618420	GXLoadTexMtxImm	SDK: load a texture matrix (r3) into XF slot r4, r5 0 = 3x4, 1 = 2x4
 80618350	GXLoadPosMtxImm	SDK: load a 3x4 position matrix (r3) into XF slot r4

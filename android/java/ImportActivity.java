@@ -38,7 +38,7 @@ import java.util.Arrays;
 
 /** The launcher stays alive when the separate SDL process exits. */
 public final class ImportActivity extends Activity {
-    static final String VERSION = "0.5.2";
+    static final String VERSION = "0.6.0-dev";
     // US disc text, in the order accepted by tls_game_language().
     private static final String[] GAME_LANGUAGES = {"English", "Français", "Español"};
     private static final String VOICE_OPTION = "Japanese voices";
@@ -46,7 +46,7 @@ public final class ImportActivity extends Activity {
     private static final int PICK_FOLDER = 61, PICK_RVZ = 62, EXPORT_BUILD = 63,
             EXPORT_TIMINGS = 64, EXPORT_SCENES = 65, BACKUP_SAVES = 66, RESTORE_SAVES = 67,
             PLAY_SESSION = 68, EXPORT_NOTICES = 69, PICK_UNDUB = 70, PICK_TEXTURES = 71,
-            EXPORT_SHADOW = 72;
+            EXPORT_SHADOW = 72, EXPORT_TICKS = 73;
     private static final int INK = 0xff0c1822, PAPER = 0xfffff4d9, SOFT = 0xffaac2cd;
     private static final int MINT = 0xff97ebe0, GOLD = 0xffe6c682;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -462,7 +462,7 @@ public final class ImportActivity extends Activity {
                                 + "Move with the shadow in view, then return to the launcher and save here. "
                                 + "The ZIP contains up to 48 updates of numerical motion and drawing data. "
                                 + "It excludes images, audio and saves. Nothing is sent automatically.")
-                        .setNeutralButton("Play and record", (d, which) -> launch(false, null, RECORD_SHADOWS))
+                        .setNeutralButton("Play and record", (d, which) -> launch(false, 0, RECORD_SHADOWS))
                         .setNegativeButton("Close", null);
                 if (replay != null) dialog.setPositiveButton("Save ZIP", (d, which) -> {
                     traceSession = replay.session;
@@ -529,7 +529,7 @@ public final class ImportActivity extends Activity {
             if (result == RESULT_OK && data != null && data.getData() != null) saveNotices(data.getData());
             return;
         }
-        if (request == BACKUP_SAVES || request == RESTORE_SAVES || request == EXPORT_SHADOW) {
+        if (request == BACKUP_SAVES || request == RESTORE_SAVES || request == EXPORT_SHADOW || request == EXPORT_TICKS) {
             picking = false;
             if (result == RESULT_OK && data != null && data.getData() != null) {
                 if (!"content".equals(data.getData().getScheme())) {
@@ -537,6 +537,7 @@ public final class ImportActivity extends Activity {
                     return;
                 }
                 if (request == EXPORT_SHADOW) task.exportShadow(data.getData(), traceSession);
+                else if (request == EXPORT_TICKS) task.exportTicks(data.getData(), VERSION, traceSession);
                 else if (request == BACKUP_SAVES) task.backupSaves(data.getData());
                 else confirmRestore(data.getData());
                 refresh();
@@ -558,7 +559,7 @@ public final class ImportActivity extends Activity {
     }
 
     private void launch(boolean probe) {
-        launch(probe, null);
+        launch(probe, 0, 0);
     }
 
     private static String native60Unavailable(GameImport.Status status, int performance) {
@@ -568,11 +569,7 @@ public final class ImportActivity extends Activity {
         return null;
     }
 
-    private boolean launch(boolean probe, GraphicsOptions native60) {
-        return launch(probe, native60, 0);
-    }
-
-    private boolean launch(boolean probe, GraphicsOptions native60, int capture) {
+    private boolean launch(boolean probe, int trialBits, int capture) {
         GameImport.Status status = task.status();
         if (launching || picking || status.busy || (!probe && !status.ready)) return false;
         if (!probe && !task.ensureCache()) { refresh(); return false; }
@@ -580,7 +577,7 @@ public final class ImportActivity extends Activity {
         boolean shadows = capture == RECORD_SHADOWS;
         if (shadows) perf &= ~(524288 | DISABLE_SHADOW_MOTION | DISABLE_SMOOTH49);
         else if (capture != 0) perf = TraceArchive.recordingOptions(perf, capture == TraceArchive.WEAPON);
-        if (native60 != null && (probe || native60Unavailable(status, perf) != null)) return false;
+        if (trialBits != 0 && (probe || capture != 0 || native60Unavailable(status, perf) != null)) return false;
         launching = true;
         try {
             if (!probe) {
@@ -588,17 +585,17 @@ public final class ImportActivity extends Activity {
                 // Clear even when capture is disabled so the next report cannot
                 // offer the previous session’s data or thumbnails.
                 TraceArchive.clearPrevious(getFilesDir());
+                TickArchive.clearPrevious(getFilesDir());
             }
-            // Native 60 replaces interpolation for this intent only. Never save the trial flag.
-            int graphicsBits = native60 == null ? GraphicsSettings.read(this).encode()
-                    : (native60.encode() & ~8) | 1024;
+            // Keep both trial modes off the regular NAND and out of saved preferences.
+            int graphicsBits = trialBits == 0 ? GraphicsSettings.read(this).encode() : trialBits;
             if (capture != 0) graphicsBits |= 8;
-            boolean regularPlay = !probe && native60 == null && (capture == 0 || shadows);
+            boolean regularPlay = !probe && trialBits == 0 && (capture == 0 || shadows);
             Intent game = new Intent(this, MainActivity.class).putExtra("probe", probe)
                     .putExtra("recordShadows", shadows)
                     .putExtra(MainActivity.UNDUB, regularPlay && task.useUndub())
                     .putExtra(MainActivity.HD_TEXTURES, regularPlay && task.useTextures())
-                    .putExtra("performance", native60 == null ? perf : perf | 4)
+                    .putExtra("performance", trialBits == 0 ? perf : perf | 4)
                     .putExtra(MainActivity.AUDIO_MODE, savedAudioMode(this))
                     .putExtra(MainActivity.GAME_LANGUAGE, savedGameLanguage())
                     .putExtra("graphics", graphicsBits);
@@ -629,7 +626,7 @@ public final class ImportActivity extends Activity {
     private void graphicsSettings() {
         if (launching || picking || task.status().busy) return;
         new GraphicsSettings(this, this::refresh, native60Unavailable(task.status(), performanceOptions()),
-                draft -> launch(false, draft)).show();
+                bits -> launch(false, bits, 0)).show();
     }
 
     // The launcher owns preferences. Pass a snapshot to the separate game process.
@@ -777,7 +774,7 @@ public final class ImportActivity extends Activity {
                         + "Exit to Last performance → Export trace → With thumbnails. The next play replaces the trace.\n\n"
                         + "This run uses Smooth 60, Improved motion and dedicated frame timing. About 108 MiB on this device holds recent timings, poses and small game images. They may show names or dialogue. Recording can affect performance. Nothing is sent automatically.")
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Play and record", (d, w) -> launch(false, null, TraceArchive.WEAPON)));
+                .setPositiveButton("Play and record", (d, w) -> launch(false, 0, TraceArchive.WEAPON)));
     }
 
     private void recordGlitch() {
@@ -786,7 +783,7 @@ public final class ImportActivity extends Activity {
                         + "The game keeps up to 200 small images on this device. They can include dialogue and names. Recording may affect performance.\n\n"
                         + "Tap Mark just after a glitch. The first tap keeps the recent images, about half a second after the tap and the corresponding frame timings. Exit to Last performance and export with thumbnails.")
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Play and record", (d, w) -> launch(false, null, TraceArchive.ROLLING)));
+                .setPositiveButton("Play and record", (d, w) -> launch(false, 0, TraceArchive.ROLLING)));
     }
 
     private void performanceSettings() {
@@ -864,6 +861,12 @@ public final class ImportActivity extends Activity {
                 try { capture = TraceArchive.inspect(getFilesDir()); }
                 catch (IOException | SecurityException ignored) { /* Timings are optional. */ }
             }
+            TickArchive trial = null;
+            if (!raw && capture == null) {
+                try { trial = TickArchive.inspect(getFilesDir()); }
+                catch (IOException | SecurityException ignored) { /* No complete trial available. */ }
+            }
+            final TickArchive ticks = trial;
             final TraceArchive trace = capture;
             final String report = result;
             runOnUiThread(() -> {
@@ -883,8 +886,13 @@ public final class ImportActivity extends Activity {
                 final String device = Build.MODEL + "  /  Android API " + Build.VERSION.SDK_INT;
                 // The standard message area scrolls independently of the action row.
                 String summary = report == null || report.isEmpty() ? "No game log available." : report;
-                String info = trace == null
-                        ? "No trace available. Use Play in Smooth 60 with even pacing, the dedicated thread and frame timings on."
+                String info = ticks != null
+                        ? (ticks.hz == 60 ? "Native 60" : "Original 30") + " test · " + ticks.count
+                                + " updates recorded" + (ticks.count == TickArchive.LIMIT ? " (limit reached)" : "")
+                                + "\nThe ZIP includes timing, player movement, controller input and device details. "
+                                + "No images or saves. Export before playing again."
+                        : trace == null
+                        ? "No trace available. Start a test under Graphics → Test Native 60, or play in Smooth 60 with frame timings on."
                         : "Trace · " + trace.pictures + " recent pictures"
                                 + (trace.motion ? " · Motion data included" : "")
                                 + (trace.thumbnails ? " · Game thumbnails available" : trace.motion || trace.weaponFrames > 0 ? "" : " · Timings only")
@@ -897,7 +905,11 @@ public final class ImportActivity extends Activity {
                 AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("Last performance")
                         .setMessage(info + "\n\n" + summary + "\n\n" + device)
                         .setNegativeButton("Close", null);
-                if (trace != null) dialog.setNeutralButton("Export trace", (d, which) -> exportTrace(trace));
+                if (ticks != null) dialog.setNeutralButton("Export ticks", (d, which) -> {
+                    traceSession = ticks.session;
+                    createZip(EXPORT_TICKS, "TLS-Ticks-" + ticks.hz + "-" + VERSION + ".zip");
+                });
+                else if (trace != null) dialog.setNeutralButton("Export trace", (d, which) -> exportTrace(trace));
                 if (report != null && !report.isEmpty()) dialog.setPositiveButton("Copy report", (d, which) ->
                         copyText("TLS performance", device + "\n" + report, "Report copied"));
                 showAlert(dialog);

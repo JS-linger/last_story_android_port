@@ -14,7 +14,7 @@
 #endif
 
 namespace {
-std::atomic<bool> overlay{false}, native_trial{false};
+std::atomic<bool> overlay{false}, native_trial{false}, trial_save{false};
 
 // Once per reporting interval, independently of the number of guest threads.
 // The process includes the render thread, audio, the JVM and driver workers.
@@ -55,7 +55,7 @@ void update_overlay(double fps, double shown, const TlsOutputStats& output,
     auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
     if (activity) {
         char line[144];
-        if (native_trial.load(std::memory_order_relaxed))
+        if (trial_save.load(std::memory_order_relaxed))
             std::snprintf(line, sizeof line, "Test save · %.1f game · %.1f out · %gx · %.0f ms", fps, shown, output.scale, render_ms);
         else if (output.interpolate && output.scanout.gaps)
             std::snprintf(line, sizeof line, "%.1f out · %.1f game · %gx · Gap %.0f ms", shown, fps, output.scale, output.scanout.max_gap_ms);
@@ -89,7 +89,8 @@ bool tls_trial_active() {
     return native_trial.load(std::memory_order_relaxed);
 }
 
-void tls_perf_overlay(bool enabled, bool trial) {
+void tls_perf_overlay(bool enabled, bool trial, bool original_trial) {
+    trial_save.store(trial || original_trial, std::memory_order_relaxed);
     native_trial.store(trial, std::memory_order_relaxed);
     overlay.store(enabled, std::memory_order_relaxed);
 }

@@ -249,7 +249,9 @@ final class PauseMenu extends FrameLayout implements InputManager.InputDeviceLis
         GraphicsOptions preset = new GraphicsOptions(bits);
         TextView badge = new TextView(getContext());
         badge.setText(GraphicsOptions.SCALE[preset.scale] + "  ·  " +
-                ((bits & 1024) != 0 ? "Native 60" : preset.smooth ? "Smooth 60" : "Original 30"));
+                ((bits & GraphicsOptions.TEST_NATIVE_60) != 0 ? "Native 60 test"
+                : (bits & GraphicsOptions.TEST_ORIGINAL_30) != 0 ? "Original 30 test"
+                : preset.smooth ? "Smooth 60" : "Original 30"));
         badge.setTextColor(PAPER);
         badge.setTextSize(13);
         badge.setPadding(dp(14), dp(8), dp(14), dp(8));

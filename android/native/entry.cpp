@@ -43,6 +43,7 @@ std::string tls_probe_renderer();
 #ifdef TLS_STATIC_GAME
 #include "game_timing.h"
 #include "trial_save.h"
+#include "tick_trace.h"
 #include "benchmark.h"
 #include "benchmark_storage.h"
 #include "shader_bootstrap.h"
@@ -306,10 +307,12 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
 #else
     constexpr bool hybrid = true;
 #endif
-    if (graphics.native_trial && hybrid)
-        return report("FAIL   Native 60 needs static code. Disable hybrid mode to test.", 2);
+    if (graphics.native_trial && graphics.original_trial)
+        return report("FAIL   Conflicting timing tests.", 2);
+    if (graphics.trial() && hybrid)
+        return report("FAIL   Timing tests need static code. Disable hybrid mode to test.", 2);
 #ifdef TLS_STATIC_GAME
-    if (graphics.native_trial) {
+    if (graphics.trial()) {
         try {
             nand = tls_trial_save(private_dir);
         } catch (const std::exception& ex) {
@@ -355,7 +358,7 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
     tls_gles_stream(options & 2);
     tls_gles_batch(!(options & 16));
     tls_gles_restart(!(options & (1 << 21)));
-    tls_perf_overlay(options & 4, graphics.native_trial);
+    tls_perf_overlay(options & 4, graphics.native_trial, graphics.original_trial);
     const bool background = !(options & 262144);
     if (!background) setenv("TLS_NO_ASYNC_SHADERS", "1", 1);
     else unsetenv("TLS_NO_ASYNC_SHADERS");
@@ -392,7 +395,7 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
     if (!benchmark && tls_refine_motion && (options & (1 << 20)))
         setenv("TLS_WEAPON_TRACE", "1", 1);
     else unsetenv("TLS_WEAPON_TRACE");
-    rt_log("Android 0.5.2: %s, direct uploads %s, FPS display %s, batching %s", cpu,
+    rt_log("Android 0.6.0-dev: %s, direct uploads %s, FPS display %s, batching %s", cpu,
            options & 2 ? "requested" : "off", options & 4 ? "on" : "off", options & 16 ? "off" : "on");
 #endif
     // Always pass the selected NAND explicitly, including in a timing trial.
@@ -445,7 +448,19 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
             !tls_bench::begin((private_dir / "events.tsv").c_str(), benchmark & 1)))
         return report("FAIL   Cannot record benchmark.", 2);
 #endif
+#if defined(TLS_STATIC_GAME) && defined(TLS_PORTABLE) && defined(__ANDROID__)
+    if (graphics.trial()) {
+        const auto dir = private_dir / "trace06";
+        std::error_code error;
+        fs::create_directories(dir, error);
+        if (error || !tls_tick::start(dir.string(), graphics.native_trial))
+            return report("FAIL   Cannot record test updates. Check storage and retry.", 2);
+    }
+#endif
     const int result = wiikit_main((int)args.size(), argv.data());
+#ifdef TLS_STATIC_GAME
+    tls_tick::finish();
+#endif
 #if defined(TLS_PORTABLE) && defined(__ANDROID__)
     tls_shadow_capture::finish();
     tls_weapon::finish();
