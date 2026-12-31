@@ -75,6 +75,9 @@ double tls_unspeed() {
 #endif
 }
 double tls_speed(uint32_t site) {
+    // This read normalises inertia to select walk/run animations. The
+    // inertia field still uses its original units even at 60 Hz.
+    if (site == 0x80143920) return 1.0;
     if (speedsites::log) {
         static uint32_t last_site = 0, last_frame = ~0u;
         if (site != last_site || g_update != last_frame) {
@@ -111,14 +114,54 @@ double tls_motion60(uint32_t site, double a, double b) {
         return a * (b / (1.0 + std::sqrt(1.0 - b)));
     case 0x8013CE58: case 0x8013CE74: case 0x80140720:
     case 0x8014073C: case 0x80142A10: case 0x80142A2C: {
-        // Unlike steering, dt (b) already includes the 1/2 speed factor.
-        // The game subtracts this fraction from lateral velocity.
-        const double full = 2.0 * (a * b);
-        if (!half || full <= 0.0) return a * b;
-        return full >= 1.0 ? 1.0 : full / (1.0 + std::sqrt(1.0 - full));
+        // Compute the original damping here. The actual half step must
+        // account for the later addition and write back of displacement.
+        return half ? 2.0 * (a * b) : a * b;
     }
     default: std::abort(); // generator and runtime must agree
     }
+}
+
+// CharaTask saves the complete XZ displacement as the input to its next
+// update. Splitting friction alone therefore changes terminal speed. Keep
+// that saved state in 30 Hz units and integrate the distance separately.
+// For a fixed direction and input, the original update per axis is
+//   velocity' = r^2 * velocity + acceleration
+//   carry' = s^2 * carry + drive(velocity')
+//   position' = position + carry'
+// Two applications of the triangular half step below reproduce all three
+// endpoints. The sliding path has direct drive, so its velocity delta is 0.
+double tls_travel60(bool normal, double drive, double damped, double dt,
+                    double delta, float* result) {
+    if (g_tls_speed != 0.5 || !(dt > 0.0)) return drive + damped;
+    const double full = 2.0 * dt;
+    const double retention = std::max(0., 1. - double(.7f) * full);
+    // Only the ordinary path multiplies the damped term by dt again.
+    const double s = std::sqrt(normal ? full * retention : retention);
+    const double oldTerm = normal ? 2. * damped : damped; // s^2 * carry
+    const double scale = normal ? std::min(1., full) : full;
+    const double input = drive * (normal ? scale / std::min(1., dt) : 2.);
+    const double change = scale * delta;
+    const double r = std::sqrt(.85 * .875);
+    const double k = s * r / (s + r);
+    const double force = (input + k * change) / (1. + s);
+    const double next = (s > 0. ? oldTerm / s : 0.) + force;
+    // The second half sees r times this change in velocity. Split the
+    // remaining travel in that proportion to preserve the stopping point.
+    const double correction = (r - k) * change / ((1. + s) * (1. + r));
+    const double distance = oldTerm / (1. + s) + .5 * ((1. + s / (1. + s)) * force + correction);
+    result[0] = float(distance);
+    result[1] = float(next);
+    return distance;
+}
+
+// Only restore the predicted carry if the engine actually took the
+// requested step. Preserve collision responses and all vertical motion.
+void tls_carry60(uint32_t actor, const float* x, const float* z) {
+    if (g_tls_speed != .5 || !std::isfinite(x[1]) || !std::isfinite(z[1])) return;
+    if (ld32(actor + 0x574) != as_u32(x[0]) || ld32(actor + 0x57c) != as_u32(z[0])) return;
+    st32(actor + 0x574, as_u32(x[1]));
+    st32(actor + 0x57c, as_u32(z[1]));
 }
 
 // ---- frame counters at 60 (tools/counters60.py) ----
@@ -1437,7 +1480,9 @@ void install() {
     o_bp = ppc_hook("atnGfx_BreakPtCallback", [](PPCContext& c) { ring("bp", c); o_bp(c); ring("bp>", c); });
 }
 
+#ifndef TLS_TIMING_TEST
 RtGameLayer layer("The Last Story", install);
+#endif
 
 }  // namespace
 

@@ -66,14 +66,40 @@ int main() {
     }
     // A mode switch deliberately snaps to the limit. This looks exactly
     // like a normal increment if the counter happened to be one short.
-    memory[0x910] = 1;
-    st32(base + 0x800, 4);
-    st32(base + 0x914, 14);
-    update(base, 1, [] {
-        st32(base + 0x800, 0);
-        st32(base + 0x914, 15);
-    });
-    assert(ld32(base + 0x914) == 15);
+    memory[0x910] = memory[0x911] = 1;
+    for (unsigned mode : {0u, 16u, 17u}) {
+        st32(base + 0x7fc, mode);
+        st32(base + 0x800, 4);
+        st32(base + 0x914, 14);
+        update(base, 1, [mode] {
+            st32(base + 0x800, mode);
+            st32(base + 0x914, 15);
+            st32(base + 0x928, 42);
+        });
+        assert(ld32(base + 0x914) == 15 && ld32(base + 0x928) == 42);
+    }
+
+    // Fixed-camera entry still runs the same recursive blend as a normal
+    // update. Hold the history on the extra tick, even one short of the end.
+    for (unsigned mode : {18u, 19u}) for (unsigned blend : {6u, 14u}) {
+        st32(base + 0x7fc, mode);
+        st32(base + 0x800, 4);
+        st32(base + 0x914, blend);
+        st32(base + 0x928, 10);
+        st32(base + 0x938, 20);
+        auto step = [mode] {
+            st32(base + 0x800, mode);
+            st32(base + 0x914, ld32(base + 0x914) + 1);
+            st32(base + 0x928, ld32(base + 0x928) + 5);
+            st32(base + 0x938, ld32(base + 0x938) + 7);
+        };
+        update(base, 1, step);
+        assert(ld32(base + 0x800) == mode && ld32(base + 0x914) == blend);
+        assert(ld32(base + 0x928) == 10 && ld32(base + 0x938) == 20);
+        update(base, 2, step);
+        assert(ld32(base + 0x914) == blend + 1);
+        assert(ld32(base + 0x928) == 15 && ld32(base + 0x938) == 27);
+    }
 
     // Preserve a restart with a new length and an unexpected blend reset.
     st32(base + 0x900, 0);

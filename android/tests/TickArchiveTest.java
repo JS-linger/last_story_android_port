@@ -42,18 +42,18 @@ public final class TickArchiveTest {
             TickArchive trace = TickArchive.inspect(root);
             check(trace.hz == hz && trace.count == 1);
             Path out = root.toPath().resolve("trial" + hz + ".zip");
-            TickArchive.write(root, Files.newOutputStream(out), trace.session, "0.6.0-dev", "Phone\nModel", 37);
+            TickArchive.write(root, Files.newOutputStream(out), trace.session, "0.6.0-dev2", "Phone\nModel", 37);
             try (ZipFile zip = new ZipFile(out.toFile())) {
                 check(zip.size() == 2);
                 check(Arrays.equals(zip.getInputStream(zip.getEntry("ticks.csv")).readAllBytes(),
                         csv.getBytes(StandardCharsets.US_ASCII)));
                 String meta = new String(zip.getInputStream(zip.getEntry("metadata.txt")).readAllBytes(),
                         StandardCharsets.UTF_8);
-                check(meta.equals("version=0.6.0-dev\nmodel=Phone Model\napi=37\nhz=" + hz + "\nupdates=1\n"));
+                check(meta.equals("version=0.6.0-dev2\nmodel=Phone Model\napi=37\nhz=" + hz + "\nupdates=1\n"));
             }
             Files.writeString(path, csv.replace("15200", "15201"));
             ByteArrayOutputStream changed = new ByteArrayOutputStream();
-            reject(() -> TickArchive.write(root, changed, trace.session, "0.6.0-dev", "Phone", 37));
+            reject(() -> TickArchive.write(root, changed, trace.session, "0.6.0-dev2", "Phone", 37));
             check(changed.size() == 0);
         }
         for (String bad : new String[]{HEADER, "unrelated\n", HEADER + "60" + SAMPLE.trim(),

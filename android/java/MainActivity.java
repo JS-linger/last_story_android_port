@@ -179,7 +179,7 @@ public final class MainActivity extends SDLActivity {
         body.setGravity(Gravity.CENTER_VERTICAL);
         body.setPadding(dp(36), dp(22), dp(36), dp(22));
         scroll.addView(body);
-        label(body, 12, 0xff7ddbc8, "THE LAST STORY    /    NATIVE    +    ANDROID     " + (getPackageName().endsWith(".portable") ? "0.6.0-dev" : "0.1"))
+        label(body, 12, 0xff7ddbc8, "THE LAST STORY    /    NATIVE    +    ANDROID     " + (getPackageName().endsWith(".portable") ? "0.6.0-dev2" : "0.1"))
                 .setLetterSpacing(0.10f);
         status = label(body, 26, 0xfff6f2e8, "Checking runtime…");
         status.setTypeface(Typeface.DEFAULT_BOLD);

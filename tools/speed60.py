@@ -52,6 +52,58 @@ def patch_motion(text, seen):
     return text
 
 
+# Each translation keeps scratch variables local to a single invocation.
+# A recursive call or a different party member cannot consume stale state.
+TRAVEL = {
+    0x8013CB68: (27, 30, 0x8013CE38, "801404A4 stfs f2, 0x57c(r27)",
+                 ("8013CEB8 fmuls f3, f3, f4", "8013CED4 fmuls f0, f0, f3"),
+                 ("8013D198 fadds f5, f5, f8", "8013D19C fadds f3, f3, f6")),
+    0x80140588: (27, 31, None, "80141640 stfs f2, 0x57c(r27)", (),
+                 ("801408C8 fadds f3, f3, f0", "801408EC fadds f3, f4, f3")),
+    0x801426A4: (29, 31, 0x801429F0, "80143784 psq_st f1, 0x574(r29), 0, 0",
+                 ("80142A70 fmuls f3, f3, f4", "80142A90 fmuls f5, f4, f5"),
+                 ("80142C5C fadds f3, f3, f0", "80142C80 fadds f3, f4, f3")),
+}
+
+
+def patch_travel(text, seen):
+    for start, (actor, dt, inertia, last, turns, adds) in TRAVEL.items():
+        header = f"void f_{start:08X}(PPCContext& c) {{"
+        if header not in text:
+            continue
+        if start in seen or text.count(header) != 1:
+            sys.exit(f"speed60: duplicate movement path {start:08X}")
+        begin = text.index(header)
+        end = text.index("\n}", begin)
+        block = text[begin:end]
+
+        def replace(old, new):
+            nonlocal block
+            if block.count(old) != 1:
+                sys.exit(f"speed60: unexpected movement path {start:08X} at {old}")
+            block = block.replace(old, new)
+
+        replace(header, header + "\n    float tls_x[2]{}, tls_z[2]{};")
+        if inertia:
+            replace(header, header + "\n    double tls_prior = 0., tls_dx = 0., tls_dz = 0.;")
+            call = f"tls_motion60(0x{inertia:08X}u, a, b)"
+            replace(call, f"(tls_prior = a / .85f, {call})")
+        for axis, marker in zip("xz", turns):
+            dst = marker.split()[2][1:-1]
+            expr = f"fp_single(c, {dst}, a * cc); }}  // {marker}"
+            replace(expr, f"tls_d{axis} = (a - tls_prior) * cc; " + expr)
+        for axis, marker in zip("xz", adds):
+            dst = marker.split()[2][1:-1]
+            expr = f"fp_single(c, {dst}, a + b); }}  // {marker}"
+            change = f"tls_d{axis}" if inertia else "0."
+            call = f"tls_travel60({str(dt == 30).lower()}, a, b, c.f[{dt}], {change}, tls_{axis})"
+            replace(expr, expr.replace("a + b", call))
+        replace("// " + last, f"// {last}\n    tls_carry60(c.r[{actor}], tls_x, tls_z);")
+        text = text[:begin] + block + text[end:]
+        seen.add(start)
+    return text
+
+
 def main(dol_path, out_dir):
     d = open(dol_path, 'rb').read()
     off = struct.unpack('>18I', d[0:72]); addr = struct.unpack('>18I', d[72:144]); size = struct.unpack('>18I', d[144:216])
@@ -93,7 +145,7 @@ def main(dol_path, out_dir):
     targets = {a for a in reads if func_of(a) not in writers} | GETTERS
     pat = re.compile(r'double v = \(double\)as_f32\(ld32\(ea\)\); (.*)//\s+([0-9A-F]{8}) lfs f\d+, 0x3a4\(')
     done = 0
-    motion = set()
+    motion, travel = set(), set()
     for path in sorted(glob.glob(out_dir + '/recomp_*.cpp')):
         s = open(path).read()
         if 'tls_speed(' in s:
@@ -116,12 +168,18 @@ def main(dol_path, out_dir):
             hit[0] += 1
         before = len(motion)
         t = patch_motion(t, motion)
+        if before != len(motion):
+            t = patch_travel(t, travel)
         if hit[0] or before != len(motion):
             k = t.index('\n', t.rindex('#include')) + 1
-            t = t[:k] + 'double tls_speed(uint32_t site);\ndouble tls_unspeed();\ndouble tls_motion60(uint32_t, double, double);\n' + t[k:]
+            declarations = 'double tls_speed(uint32_t site);\ndouble tls_unspeed();\ndouble tls_motion60(uint32_t, double, double);\n'
+            if before != len(motion):
+                declarations += ('double tls_travel60(bool, double, double, double, double, float*);\n'
+                                 'void tls_carry60(uint32_t, const float*, const float*);\n')
+            t = t[:k] + declarations + t[k:]
             open(path, 'w').write(t)
             done += hit[0]
-    missing = MOTION.keys() - motion
+    missing = (MOTION.keys() - motion) | (TRAVEL.keys() - travel)
     if missing:
         sys.exit("speed60: missing movement sites " + ", ".join(f"{pc:08X}" for pc in sorted(missing)))
     print(f"speed60: verified {len(motion)} movement adjustments")

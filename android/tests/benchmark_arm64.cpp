@@ -1,7 +1,6 @@
 // Standalone validation for the private NDK recompiler archive. Link to the
 // same generated functions and static dispatcher as the app. Hardware access
-// and interpreter entry abort. Only the segment lookup and transform
-// functions are called directly. No save, assets or device are needed.
+// and interpreter entry abort. Includes movement on an empty course. No save, assets or device are needed.
 #include "rt.h"
 #include "benchmark_event.h"
 #include "mem.h"
@@ -22,10 +21,7 @@ void tls_call(PPCContext&, uint32_t) { std::abort(); }
 uint32_t tls_symbol(const char*) { std::abort(); }
 PPCFunc tls_hook(const char*, PPCFunc) { std::abort(); }
 void ppc_gather32(uint32_t) { std::abort(); }
-double tls_speed(uint32_t) { std::abort(); }
-double tls_motion60(uint32_t, double, double) { std::abort(); }
-double tls_unspeed() { std::abort(); }
-uint32_t tls_count(uint32_t, uint32_t, uint32_t) { std::abort(); }
+void check_movement();
 extern "C" int __android_log_vprint(int, const char*, const char*, va_list) { return 0; }
 int main(int argc, char** argv) {
     assert(mem_init());
@@ -102,5 +98,6 @@ int main(int argc, char** argv) {
         }
     }
     printf("8192 ARM64 static vs NEON transform calls, %u differences\n",mismatches);
+    check_movement();
     return mismatches?2:0;
 }

@@ -98,12 +98,12 @@ public final class PerformanceReportTest {
                 + READY.replace("30.0 fps (30", "60.0 fps (60") + OUTPUT.replace("middle 30.0", "middle 0.0");
         check(read(trial), "TLS 0.10", "native 60 trial (save copy)", "Game 60.0 FPS", "Output 60.0 FPS",
                 "Interpolated 0.0 FPS");
-        String dev = HEADER.replace("0.6", "0.6.0-dev");
-        check(read(trial.replace("0.10:", "0.6.0-dev:")), "TLS 0.6.0-dev", "native 60 trial (save copy)",
+        String dev = HEADER.replace("0.6", "0.6.0-dev2");
+        check(read(trial.replace("0.10:", "0.6.0-dev2:")), "TLS 0.6.0-dev2", "native 60 trial (save copy)",
                 "Game 60.0 FPS", "Interpolated 0.0 FPS");
         check(read(dev + GRAPHICS.replace("60 interpolated", "original 30 trial (save copy)") + READY
                 + OUTPUT.replace("output 60.0", "output 30.0").replace("middle 30.0", "middle 0.0")),
-                "TLS 0.6.0-dev", "original 30 trial (save copy)", "Game 30.0 FPS", "Interpolated 0.0 FPS");
+                "TLS 0.6.0-dev2", "original 30 trial (save copy)", "Game 30.0 FPS", "Interpolated 0.0 FPS");
         StringBuilder old = new StringBuilder(HEADER + "ES rings: coherent streaming available\n");
         for (int i = 0; i < 3; ++i) old.append("ES rings: storage rejected (500), using staging\n");
         old.append("ES strips: individual calls\n").append(PAUSE);
@@ -299,7 +299,7 @@ public final class PerformanceReportTest {
         check(read(adaptive.replace("0.14", "0.5") + READY + STAGES + PAIRS.replace("0.16", "0.21")
                 + "perf: steady 58 pictures\nperf: steady x pictures\nperf: steady 32 pictures\n"),
                 "TLS 0.5", "Drift compensation · 90 pictures");
-        for (String version : new String[]{"0.5.1", "0.5.2", "0.6.0-dev"}) {
+        for (String version : new String[]{"0.5.1", "0.5.2", "0.6.0-dev2"}) {
             check(read(adaptive.replace("0.14", version) + READY + STAGES + PAIRS.replace("0.16", "0.21")
                     + "perf: steady 37 pictures\nperf: surface request 120.000 Hz\n"
                     + "perf: aligned 23 pictures lead 6250 us\nperf: aligned 12 pictures lead 500 us\n"

@@ -77,9 +77,45 @@ def field_runs(rows):
         yield run
 
 
+def release_steps(run, i, horizon):
+    """Count ticks from the last strong input to the first neutral sample."""
+    # Physical sticks can report intermediate positions on their way back,
+    # particularly at 60 Hz. Start measuring at neutral in both modes.
+    def magnitude(p):
+        return math.hypot(p.lx, p.ly)
+
+    if (not i or i + horizon >= len(run) or run[i].inertia < .05 or
+            magnitude(run[i]) > .2 or magnitude(run[i - 1]) <= .2):
+        return 0
+    if any(p.buttons or magnitude(p) > .2 for p in run[i:i + horizon + 1]):
+        return 0
+
+    # Require a steady push for 200 game ms followed by a return within
+    # 100 game ms. Reject turns, isolated spikes and reversals on release.
+    first = i - 1
+    while first >= max(0, i - horizon) and magnitude(run[first]) < .65:
+        first -= 1
+    start = first + 1 - 2 * horizon
+    if first < i - horizon or start < 0:
+        return 0
+    anchor = run[first]
+    strength = magnitude(anchor)
+    previous = strength
+    for j in range(start, i):
+        p = run[j]
+        m = magnitude(p)
+        if p.buttons or (j <= first and m < .65) or (j > first and m > previous + .02):
+            return 0
+        if p.lx * anchor.lx + p.ly * anchor.ly < .9 * m * strength:
+            return 0
+        previous = m
+    return i - first
+
+
 def metrics(rows):
     hz = rows[0].hz
     intervals, work, speed, decays, drift = [], [], [], [], []
+    release_lengths, normalized = [], []
     horizon = hz // 10  # 3 or 6 updates, 100 ms of nominal game time
     for run in field_runs(rows):
         held = 0
@@ -95,14 +131,14 @@ def metrics(rows):
             # A pre-update position reflects the preceding stick sample.
             if held > hz // 2:
                 speed.append(distance(prev, t) * hz)
-            # Only clean releases with a measurable initial movement state.
-            if (i + horizon >= len(run) or math.hypot(prev.lx, prev.ly) < .65 or
-                    prev.buttons or t.inertia < .05):
-                continue
-            tail = run[i:i + horizon + 1]
-            if all(math.hypot(p.lx, p.ly) <= .2 and not p.buttons for p in tail):
-                decays.append(tail[-1].inertia / t.inertia)
-                drift.append(distance(t, tail[-1]))
+            steps = release_steps(run, i, horizon)
+            if steps:
+                end = run[i + horizon]
+                release_lengths.append(steps)
+                decays.append(end.inertia / t.inertia)
+                drift.append(distance(t, end))
+                # A gradual return can already have slowed the character.
+                normalized.append(drift[-1] / t.inertia)
     if not intervals or sum(intervals) <= 0:
         raise ValueError(f"{hz} Hz capture has no consecutive active field samples")
 
@@ -124,8 +160,11 @@ def metrics(rows):
         "Full-stick samples": len(speed),
         "Median XZ speed (units/game s)": med(speed),
         "Clean stick releases": len(decays),
+        "One-tick returns": release_lengths.count(1),
+        "Multi-tick returns": len(decays) - release_lengths.count(1),
         "Median inertia left after 100 game ms (%)": 100 * med(decays) if decays else None,
         "Median XZ drift after 100 game ms (units)": med(drift),
+        "Median XZ drift / initial inertia": med(normalized),
     }
 
 
@@ -150,7 +189,8 @@ def main():
         print("Capture limit reached. Only the first 36,000 ticks were recorded.")
     print("Work is wall time between leaving and re-entering swap, including internal waits.")
     print("Pauses can skew cadence. Game time assumes nominal Hz. Compare matching routes.")
-    print("Full stick requires 0.5 s held. Release requires a drop from >=0.65 to <=0.2 in one tick.")
+    print("Full stick requires 0.5 s held. Stops require 200 game ms at >=0.65, then <=0.2 within 100 game ms.")
+    print("Stop measurements start at neutral. Compare drift per initial inertia when return speeds differ.")
 
 
 if __name__ == "__main__":

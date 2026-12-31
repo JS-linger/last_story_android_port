@@ -57,6 +57,8 @@ class TickComparisonTest(unittest.TestCase):
                 data = ticks.metrics(rows)
                 self.assertAlmostEqual(data["Mean updates/s"], hz, places=3)
                 self.assertEqual(data["Clean stick releases"], 1)
+                self.assertEqual(data["One-tick returns"], 1)
+                self.assertEqual(data["Multi-tick returns"], 0)
                 self.assertAlmostEqual(data["Median XZ speed (units/game s)"], 1)
                 self.assertAlmostEqual(data["Median inertia left after 100 game ms (%)"],
                                        100 * .74375 ** 3)
@@ -67,6 +69,50 @@ class TickComparisonTest(unittest.TestCase):
                     self.assertEqual(ticks.metrics(edited)["Clean stick releases"], 0)
                 with self.assertRaisesRegex(ValueError, "Hz capture"):
                     ticks.read_ticks(path, 90 - hz)
+
+    def test_release_ramp_starts_at_neutral(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ticks.csv"
+            for hz in (30, 60):
+                horizon = hz // 10
+                path.write_bytes(self.capture(hz))
+                rows = ticks.read_ticks(path, hz)
+                for steps in (2, horizon):
+                    ramp = list(rows)
+                    neutral = hz + steps - 1
+                    for j in range(hz, neutral):
+                        ramp[j] = ramp[j]._replace(ly=.6 - .4 * (j - hz) / steps)
+                    # Different starting speeds produce different distances
+                    # but the same travel per unit of starting inertia.
+                    for j in range(neutral, len(ramp)):
+                        x = 1 + 2 * ramp[neutral].inertia * (j - neutral) / horizon
+                        ramp[j] = ramp[j]._replace(x=x)
+                    data = ticks.metrics(ramp)
+                    self.assertEqual(data["Clean stick releases"], 1)
+                    self.assertEqual(data["Multi-tick returns"], 1)
+                    self.assertEqual(data["One-tick returns"], 0)
+                    self.assertAlmostEqual(data["Median inertia left after 100 game ms (%)"],
+                                           100 * .74375 ** 3)
+                    self.assertAlmostEqual(data["Median XZ drift after 100 game ms (units)"],
+                                           2 * ramp[neutral].inertia)
+                    self.assertAlmostEqual(data["Median XZ drift / initial inertia"], 2)
+
+                # Partial stop, stick noise, slower return, direction changes,
+                # buttons or losing the player across the release invalidate it.
+                for index, change in (
+                        (hz - 2, {"ly": 0}), (hz - 1, {"ly": -.9}),
+                        (hz, {"ly": -.5}), (hz, {"ly": .25}),
+                        (neutral, {"ly": .21}), (neutral, {"inertia": .01}),
+                        (neutral + 1, {"ly": .3}), (hz - 2, {"buttons": 1}),
+                        (hz, {"buttons": 128}), (neutral, {"buttons": 2}),
+                        (neutral + horizon, {"buttons": 16}), (hz, {"actor": 2}),
+                        (neutral + 1, {"field": 0})):
+                    with self.subTest(hz=hz, index=index, change=change):
+                        edited = list(ramp)
+                        edited[index] = edited[index]._replace(**change)
+                        data = ticks.metrics(edited)
+                        self.assertEqual(data["Clean stick releases"], 0)
+                        self.assertIsNone(data["Median XZ drift / initial inertia"])
 
     def test_reject_incomplete_or_discontinuous(self):
         with tempfile.TemporaryDirectory() as tmp:

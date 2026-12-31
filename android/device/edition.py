@@ -9,7 +9,7 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-VERSION, CODE = "0.6.0-dev", 59
+VERSION, CODE = "0.6.0-dev2", 60
 PACKAGE = "org.laststory.nativeport.wiikit.portable"
 TEST_PACKAGE, TEST_LABEL = "org.laststory.nativeport.native060.portable", "The Last Story 0.6 Test"
 PREVIEW_PACKAGE = "org.laststory.nativeport.undub.portable"

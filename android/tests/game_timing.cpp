@@ -49,13 +49,42 @@ static void test_movement(bool native) {
         close(angle, -2. * (1. - gain));
     }
     for (unsigned site : {0x8013CE58u, 0x8013CE74u, 0x80140720u, 0x8014073Cu, 0x80142A10u, 0x80142A2Cu}) {
-        for (double dt : {0., 0.3, 1., 1.5}) {
-            double side = 1.;
-            for (unsigned j = 0; j < steps; ++j)
-                side *= 1. - std::min(1., tls_motion60(site, 0.7, dt / steps));
-            close(side, 1. - std::min(1., 0.7 * dt));
+        const bool normal = site == 0x8013CE58u || site == 0x8013CE74u;
+        for (double dt : {0.1, 0.3, 1., 1.5}) {
+            for (double start : {-0.7, 0., 0.45}) {
+                double side = start, travel = 0;
+                constexpr double thrust = .65;
+                const double scale = normal ? std::min(1., dt) : dt;
+                const double retention = std::max(0., 1. - .7f * dt) * (normal ? dt : 1.);
+                for (unsigned j = 0; j < steps; ++j) {
+                    const auto half = dt / steps;
+                    const auto damping = std::min(1., tls_motion60(site, .7f, half));
+                    const auto damped = side * (1. - damping) * (normal ? half : 1.);
+                    float result[2]{};
+                    const auto drive = thrust * (normal ? std::min(1., half) : half);
+                    const auto distance = tls_travel60(normal, drive, damped, half, 0., result);
+                    travel += distance;
+                    side = native ? result[1] : distance;
+                }
+                close(side, thrust * scale + retention * start);
+                close(travel, side);
+            }
         }
     }
+    assert(tls_speed(0x80143920) == 1.);
+    // A collision changing even one component must preserve the engine result.
+    constexpr uint32_t actor = 0x80040000;
+    float x[] = {1.f, 2.f}, z[] = {3.f, 4.f};
+    st32(actor + 0x574, as_u32(1.f));
+    st32(actor + 0x578, as_u32(-1.f));
+    st32(actor + 0x57c, as_u32(0.f));
+    tls_carry60(actor, x, z);
+    assert(ld32(actor + 0x574) == as_u32(1.f) && ld32(actor + 0x57c) == as_u32(0.f));
+    st32(actor + 0x57c, as_u32(3.f));
+    tls_carry60(actor, x, z);
+    assert(ld32(actor + 0x574) == as_u32(native ? 2.f : 1.f));
+    assert(ld32(actor + 0x578) == as_u32(-1.f));
+    assert(ld32(actor + 0x57c) == as_u32(native ? 4.f : 3.f));
 }
 
 int main() {

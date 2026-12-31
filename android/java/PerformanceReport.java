@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 final class PerformanceReport {
     private static final String N = "(\\d{1,12}(?:\\.\\d{1,3})?)";
     private static final String COUNT = "(\\d{1,12})";
-    private static final Pattern HEADER = Pattern.compile("Android (\\d+\\.\\d+(?:\\.\\d+)?(?:-dev)?): ([^,]{1,72}), direct uploads (\\w+)");
+    private static final Pattern HEADER = Pattern.compile("Android (\\d+\\.\\d+(?:\\.\\d+)?(?:-dev2?)?): ([^,]{1,72}), direct uploads (\\w+)");
     private static final Pattern GRAPHICS = Pattern.compile("graphics: ([^\\p{Cntrl}]{1,160})");
     private static final Pattern POSES = Pattern.compile("poses: " + COUNT + " groups, " + COUNT
             + " jumps, " + COUNT + " blended, " + COUNT + " affine, " + COUNT + " carried");
@@ -230,7 +230,7 @@ final class PerformanceReport {
                         || "0.49.1".equals(header.group(1)) || "0.49.2".equals(header.group(1))
                         || "0.49.3".equals(header.group(1)) || "0.5".equals(header.group(1))
                         || "0.5.1".equals(header.group(1)) || "0.5.2".equals(header.group(1))
-                        || "0.6.0-dev".equals(header.group(1));
+                        || "0.6.0-dev".equals(header.group(1)) || "0.6.0-dev2".equals(header.group(1));
                 requested = "requested".equals(header.group(3));
                 disabled = "off".equals(header.group(3));
                 if (line.contains("batching off")) strips = "Batching disabled";

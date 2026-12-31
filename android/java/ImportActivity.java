@@ -38,7 +38,7 @@ import java.util.Arrays;
 
 /** The launcher stays alive when the separate SDL process exits. */
 public final class ImportActivity extends Activity {
-    static final String VERSION = "0.6.0-dev";
+    static final String VERSION = "0.6.0-dev2";
     // US disc text, in the order accepted by tls_game_language().
     private static final String[] GAME_LANGUAGES = {"English", "Français", "Español"};
     private static final String VOICE_OPTION = "Japanese voices";

@@ -395,7 +395,7 @@ int run(const fs::path& data, const fs::path& private_dir, const fs::path& cache
     if (!benchmark && tls_refine_motion && (options & (1 << 20)))
         setenv("TLS_WEAPON_TRACE", "1", 1);
     else unsetenv("TLS_WEAPON_TRACE");
-    rt_log("Android 0.6.0-dev: %s, direct uploads %s, FPS display %s, batching %s", cpu,
+    rt_log("Android 0.6.0-dev2: %s, direct uploads %s, FPS display %s, batching %s", cpu,
            options & 2 ? "requested" : "off", options & 4 ? "on" : "off", options & 16 ? "off" : "on");
 #endif
     // Always pass the selected NAND explicitly, including in a timing trial.
